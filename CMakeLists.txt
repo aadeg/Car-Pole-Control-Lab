@@ -1,0 +1,113 @@
+# Basic CMake project
+cmake_minimum_required(VERSION 3.28)
+
+project(inverted_pedulum_lab LANGUAGES CXX)
+
+set(CMAKE_COLOR_DIAGNOSTICS ON)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+include(FetchContent)
+
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG docking
+)
+
+FetchContent_Declare(
+    Catch2
+    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+    GIT_TAG v3.8.1
+)
+
+FetchContent_MakeAvailable(imgui Catch2)
+
+find_package(glfw3 REQUIRED)
+find_package(OpenGL REQUIRED)
+find_package(Eigen3 REQUIRED)
+
+add_library(imgui_backend
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl2.cpp
+)
+
+target_include_directories(imgui_backend PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends
+)
+
+target_link_libraries(imgui_backend PUBLIC
+    glfw
+    OpenGL::GL
+)
+
+target_link_libraries(imgui_backend PUBLIC
+    glfw
+    OpenGL::GL
+)
+
+add_executable(pendulum_app
+    src/main.cpp
+)
+
+target_link_libraries(pendulum_app PRIVATE
+    imgui_backend
+    Eigen3::Eigen
+)
+
+set_target_properties(pendulum_app PROPERTIES
+    COMPILE_FLAGS "-Wall -Wextra -Wpedantic -Werror -Wconversion"
+)
+
+add_executable(pendulum_tests
+    tests/basic_test.cpp
+)
+
+target_link_libraries(pendulum_tests PRIVATE
+    Catch2::Catch2WithMain
+    Eigen3::Eigen
+)
+
+include(CTest)
+include(Catch)
+catch_discover_tests(pendulum_tests)
+
+
+####
+# add_executable(
+#     control_pipeline
+#     control_pipeline.cpp
+#     control_pipeline_test.cpp
+#     test/tests-main.cpp
+# )
+
+# set_target_properties(control_pipeline PROPERTIES
+#     CXX_STANDARD 23
+#     CXX_STANDARD_REQUIRED OFF
+#     CXX_EXTENSIONS OFF)
+
+# set_target_properties(control_pipeline PROPERTIES
+#     COMPILE_FLAGS "-Wall -Wextra -Wpedantic -Werror -Wconversion"
+# )
+
+# add_executable(
+#     std_generator_test
+#     std_generator_test.cpp
+# )
+
+# set_target_properties(std_generator_test PROPERTIES
+#     CXX_STANDARD 23
+#     CXX_STANDARD_REQUIRED OFF
+#     CXX_EXTENSIONS OFF)
+
+# set_target_properties(std_generator_test PROPERTIES
+#     COMPILE_FLAGS "-Wall -Wextra -Wpedantic -Werror -Wconversion"
+# )
