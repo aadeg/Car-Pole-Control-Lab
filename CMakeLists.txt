@@ -56,6 +56,7 @@ target_link_libraries(imgui_backend PUBLIC
 
 add_executable(pendulum_app
     src/main.cpp
+    src/cart_pole.cpp
 )
 
 target_link_libraries(pendulum_app PRIVATE
@@ -69,6 +70,11 @@ set_target_properties(pendulum_app PROPERTIES
 
 add_executable(pendulum_tests
     tests/basic_test.cpp
+    src/cart_pole.cpp
+)
+
+target_include_directories(pendulum_tests PRIVATE
+    src
 )
 
 target_link_libraries(pendulum_tests PRIVATE
