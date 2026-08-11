@@ -18,12 +18,18 @@ FetchContent_Declare(
 )
 
 FetchContent_Declare(
+    implot
+    GIT_REPOSITORY https://github.com/epezent/implot.git
+    GIT_TAG v1.0
+)
+
+FetchContent_Declare(
     Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
     GIT_TAG v3.8.1
 )
 
-FetchContent_MakeAvailable(imgui Catch2)
+FetchContent_MakeAvailable(imgui implot Catch2)
 
 find_package(glfw3 REQUIRED)
 find_package(OpenGL REQUIRED)
@@ -49,18 +55,28 @@ target_link_libraries(imgui_backend PUBLIC
     OpenGL::GL
 )
 
-target_link_libraries(imgui_backend PUBLIC
-    glfw
-    OpenGL::GL
+add_library(implot_backend
+    ${implot_SOURCE_DIR}/implot.cpp
+    ${implot_SOURCE_DIR}/implot_items.cpp
+)
+
+target_include_directories(implot_backend PUBLIC
+    ${implot_SOURCE_DIR}
+)
+
+target_link_libraries(implot_backend PUBLIC
+    imgui_backend
 )
 
 add_executable(pendulum_app
     src/main.cpp
     src/cart_pole.cpp
+    src/signals_buffer.cpp
 )
 
 target_link_libraries(pendulum_app PRIVATE
     imgui_backend
+    implot_backend
     Eigen3::Eigen
 )
 

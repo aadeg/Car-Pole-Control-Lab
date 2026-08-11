@@ -1,15 +1,28 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+
 #include "cart_pole.hpp"
+#include "signals_buffer.hpp"
+
 #define GL_SILENCE_DEPRECATION
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl2.h>
+#include <implot.h>
 
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
 
+static constexpr double sim_dt = 1e-3;
+static constexpr double sim_results_time_window = 10.0;
+static constexpr std::size_t sim_results_samples
+    = static_cast<std::size_t>(sim_results_time_window / sim_dt);
+
 struct SimState {
+    double time{0.0};
     double accumulator{0.0};
     std::chrono::steady_clock::time_point prev_time{};
 };
@@ -27,6 +40,9 @@ void cleanup_imgui();
 void sim_step(SimState& sim, ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app);
+void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer);
+void capture_signals(SignalsBuffer& sim_result_buffer,
+                     const ApplicationState& app, const SimState& sim);
 
 int main() {
     GLFWwindow* window = setup_glfw();
@@ -46,13 +62,17 @@ int main() {
         {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
 
     // Simulation
-    SimState sim{.accumulator = 0.0,
+    SimState sim{.time = 0.0,
+                 .accumulator = 0.0,
                  .prev_time = std::chrono::steady_clock::now()};
+    SignalsBuffer sim_result_buffer(static_cast<int>(sim_results_samples));
+    capture_signals(sim_result_buffer, app, sim);
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
         sim_step(sim, app);
+        capture_signals(sim_result_buffer, app, sim);
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -61,6 +81,8 @@ int main() {
         // Rendering
         render_cart_pole(app.cart_pole.state());
         render_controls(app);
+        render_plots(sim, sim_result_buffer);
+
         ImGui::Render();
 
         int display_w = 0;
@@ -119,6 +141,7 @@ void cleanup_glfw(GLFWwindow* window) {
 void setup_imgui(GLFWwindow* window) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImPlot::CreateContext();
 
     ImGui::StyleColorsDark();
 
@@ -130,11 +153,11 @@ void setup_imgui(GLFWwindow* window) {
 void cleanup_imgui() {
     ImGui_ImplOpenGL2_Shutdown();
     ImGui_ImplGlfw_Shutdown();
+    ImPlot::DestroyContext();
     ImGui::DestroyContext();
 }
 
 void sim_step(SimState& sim, ApplicationState& app) {
-    static constexpr double sim_dt = 1e-3;
     const auto current_time = std::chrono::steady_clock::now();
     const double frame_time = std::min(
         std::chrono::duration<double>(current_time - sim.prev_time).count(),
@@ -144,6 +167,7 @@ void sim_step(SimState& sim, ApplicationState& app) {
 
     sim.accumulator += frame_time;
     while (sim.accumulator >= sim_dt) {
+        sim.time += sim_dt;
         app.cart_pole.step(app.force, sim_dt);
         sim.accumulator -= sim_dt;
     }
@@ -190,7 +214,7 @@ void render_cart_pole(const CartPoleState& state) {
     static constexpr float pole_length = 200.0f;
     static constexpr float pole_width = 6.0f;
 
-    const float ground_y = origin.y + size.y * 0.7f;
+    const float ground_y = origin.y + size.y * 0.8f;
     const float center_x = origin.x + size.x / 2.0f;
 
     const ImVec2 cart_pos{
@@ -223,4 +247,66 @@ void render_cart_pole(const CartPoleState& state) {
     draw_list->AddCircleFilled(pole_tip, 12.0f, IM_COL32(220, 80, 80, 255));
 
     ImGui::End();
+}
+
+void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
+    if (ImGui::Begin("Plots")) {
+        if (ImPlot::BeginPlot("Cart Pole State",
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 30})) {
+            const float history = static_cast<float>(sim_results_time_window);
+            ImPlot::SetupAxes("time [sec]", nullptr);
+            ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                    ImGuiCond_Always);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, -10.0f, 10.0f);
+            ImPlotSpec spec;
+            spec.Offset = sim_result_buffer.get_offset();
+            spec.Stride = sizeof(SignalsBuffer::Signals);
+            ImPlot::PlotLine("x      [m]",
+                             &sim_result_buffer.get_data_ref()[0].t,
+                             &sim_result_buffer.get_data_ref()[0].x,
+                             sim_result_buffer.size(), spec);
+            ImPlot::PlotLine("x_dot  [m/s]",
+                             &sim_result_buffer.get_data_ref()[0].t,
+                             &sim_result_buffer.get_data_ref()[0].x_dot,
+                             sim_result_buffer.size(), spec);
+            ImPlot::PlotLine("th     [rad]",
+                             &sim_result_buffer.get_data_ref()[0].t,
+                             &sim_result_buffer.get_data_ref()[0].theta,
+                             sim_result_buffer.size(), spec);
+            ImPlot::PlotLine("th_dot [rad/s]",
+                             &sim_result_buffer.get_data_ref()[0].t,
+                             &sim_result_buffer.get_data_ref()[0].theta_dot,
+                             sim_result_buffer.size(), spec);
+            ImPlot::EndPlot();
+        }
+
+        if (ImPlot::BeginPlot("Cart Force",
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 15})) {
+            const float history = static_cast<float>(sim_results_time_window);
+            ImPlot::SetupAxes("time [sec]", "F [N]");
+            ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                    ImGuiCond_Always);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, -1.0f, 1.0f);
+            ImPlotSpec spec;
+            spec.Offset = sim_result_buffer.get_offset();
+            spec.Stride = sizeof(SignalsBuffer::Signals);
+            ImPlot::PlotLine("F [N]", &sim_result_buffer.get_data_ref()[0].t,
+                             &sim_result_buffer.get_data_ref()[0].force,
+                             sim_result_buffer.size(), spec);
+            ImPlot::EndPlot();
+        }
+
+        ImGui::End();
+    }
+}
+
+void capture_signals(SignalsBuffer& sim_result_buffer,
+                     const ApplicationState& app, const SimState& sim) {
+    sim_result_buffer.add_result(
+        {.t = static_cast<float>(sim.time),
+         .x = static_cast<float>(app.cart_pole.state().x),
+         .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
+         .theta = static_cast<float>(app.cart_pole.state().theta),
+         .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
+         .force = static_cast<float>(app.force)});
 }
