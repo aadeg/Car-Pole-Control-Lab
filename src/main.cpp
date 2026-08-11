@@ -9,12 +9,85 @@
 #include <iostream>
 #include <stdexcept>
 
+struct SimState {
+    double accumulator{0.0};
+    std::chrono::steady_clock::time_point prev_time{};
+};
+
+struct ApplicationState {
+    CartPole cart_pole;
+    float force;
+};
+
+GLFWwindow* setup_glfw();
+void cleanup_glfw(GLFWwindow* window);
+void setup_imgui(GLFWwindow* window);
+void cleanup_imgui();
+
+void sim_step(SimState& sim, ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
+void render_controls(ApplicationState& app);
 
 int main() {
+    GLFWwindow* window = setup_glfw();
+
+    // Setup Dear ImGui context
+    setup_imgui(window);
+
+    // Application state
+    CartPoleParams cart_pole_params = {.cart_mass = 1.0,
+                                       .pole_mass = 0.1,
+                                       .pole_length = 0.5,
+                                       .gravity = 9.81,
+                                       .cart_damping = 0.0};
+    ApplicationState app{.cart_pole = CartPole{cart_pole_params}, .force = 0.0};
+
+    app.cart_pole.reset(
+        {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+
+    // Simulation
+    SimState sim{.accumulator = 0.0,
+                 .prev_time = std::chrono::steady_clock::now()};
+
+    while (!glfwWindowShouldClose(window)) {
+        glfwPollEvents();
+
+        sim_step(sim, app);
+
+        ImGui_ImplOpenGL2_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
+        // Rendering
+        render_controls(app);
+        render_cart_pole(app.cart_pole.state());
+        ImGui::Render();
+
+        int display_w = 0;
+        int display_h = 0;
+        glfwGetFramebufferSize(window, &display_w, &display_h);
+
+        glViewport(0, 0, display_w, display_h);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+
+        glfwMakeContextCurrent(window);
+        glfwSwapBuffers(window);
+    }
+
+    // Cleanup
+    cleanup_imgui();
+    cleanup_glfw(window);
+
+    return 0;
+}
+
+GLFWwindow* setup_glfw() {
     glfwSetErrorCallback([](int error, const char* description) {
         std::cerr << "GLFW error " << error << ": " << description << '\n';
     });
+
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     if (!glfwInit()) {
@@ -35,7 +108,15 @@ int main() {
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 
-    // Setup Dear ImGui context
+    return window;
+}
+
+void cleanup_glfw(GLFWwindow* window) {
+    glfwDestroyWindow(window);
+    glfwTerminate();
+}
+
+void setup_imgui(GLFWwindow* window) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
 
@@ -44,91 +125,49 @@ int main() {
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL2_Init();
+}
 
-    // Application state
-    float force = 0.0f;
-
-    CartPole cart_pole({.cart_mass = 1.0,
-                        .pole_mass = 0.1,
-                        .pole_length = 0.5,
-                        .gravity = 9.81,
-                        .cart_damping = 0.0});
-    cart_pole.reset({.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
-
-    // Simulation
-    static constexpr double sim_dt = 1e-3;
-    double sim_accumulator = 0.0;
-    auto prev_time = std::chrono::steady_clock::now();
-
-    while (!glfwWindowShouldClose(window)) {
-        glfwPollEvents();
-
-        const auto current_time = std::chrono::steady_clock::now();
-        const double frame_time = std::min(
-            std::chrono::duration<double>(current_time - prev_time).count(),
-            0.1);
-        // std::clog << "frame time: " << frame_time << '\n';
-        prev_time = current_time;
-
-        sim_accumulator += frame_time;
-        while (sim_accumulator >= sim_dt) {
-            cart_pole.step(force, sim_dt);
-            sim_accumulator -= sim_dt;
-        }
-
-        ImGui_ImplOpenGL2_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-
-        {
-            ImGui::Begin("Simulation");
-
-            ImGui::SliderFloat("Force", &force, -1.0f, 1.0f, "%.1f N");
-
-            if (ImGui::Button("Reset")) {
-                force = 0.0;
-                cart_pole.reset(
-                    {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
-            }
-
-            ImGui::Separator();
-
-            const auto& state = cart_pole.state();
-            ImGui::Text("x       %8.3f m", state.x);
-            ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
-            ImGui::Text("th      %8.3f rad", state.theta);
-            ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
-
-            ImGui::End();
-        }
-
-        render_cart_pole(cart_pole.state());
-
-        // Rendering
-        ImGui::Render();
-
-        int display_w = 0;
-        int display_h = 0;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
-
-        glViewport(0, 0, display_w, display_h);
-        glClear(GL_COLOR_BUFFER_BIT);
-
-        ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
-
-        glfwMakeContextCurrent(window);
-        glfwSwapBuffers(window);
-    }
-
-    // Cleanup
+void cleanup_imgui() {
     ImGui_ImplOpenGL2_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
+}
 
-    glfwDestroyWindow(window);
-    glfwTerminate();
+void sim_step(SimState& sim, ApplicationState& app) {
+    static constexpr double sim_dt = 1e-3;
+    const auto current_time = std::chrono::steady_clock::now();
+    const double frame_time = std::min(
+        std::chrono::duration<double>(current_time - sim.prev_time).count(),
+        0.1);
 
-    return 0;
+    sim.prev_time = current_time;
+
+    sim.accumulator += frame_time;
+    while (sim.accumulator >= sim_dt) {
+        app.cart_pole.step(app.force, sim_dt);
+        sim.accumulator -= sim_dt;
+    }
+}
+void render_controls(ApplicationState& app) {
+    ImGui::Begin("Simulation");
+
+    ImGui::SliderFloat("Force", &app.force, -1.0f, 1.0f, "%.1f N");
+
+    if (ImGui::Button("Reset")) {
+        app.force = 0.0;
+        app.cart_pole.reset(
+            {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+    }
+
+    ImGui::Separator();
+
+    const auto& state = app.cart_pole.state();
+    ImGui::Text("x       %8.3f m", state.x);
+    ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
+    ImGui::Text("th      %8.3f rad", state.theta);
+    ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
+
+    ImGui::End();
 }
 
 void render_cart_pole(const CartPoleState& state) {
