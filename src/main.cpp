@@ -59,8 +59,8 @@ int main() {
         ImGui::NewFrame();
 
         // Rendering
-        render_controls(app);
         render_cart_pole(app.cart_pole.state());
+        render_controls(app);
         ImGui::Render();
 
         int display_w = 0;
@@ -171,7 +171,13 @@ void render_controls(ApplicationState& app) {
 }
 
 void render_cart_pole(const CartPoleState& state) {
-    ImGui::Begin("Cart Pole");
+    const ImGuiViewport* main_viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(main_viewport->WorkPos);
+    ImGui::SetNextWindowSize(main_viewport->WorkSize);
+    const auto win_flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize
+                           | ImGuiWindowFlags_NoBringToFrontOnFocus
+                           | ImGuiWindowFlags_NoTitleBar;
+    ImGui::Begin("Cart Pole", nullptr, win_flags);
 
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const ImVec2 size = ImGui::GetContentRegionAvail();
