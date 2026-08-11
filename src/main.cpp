@@ -173,24 +173,29 @@ void sim_step(SimState& sim, ApplicationState& app) {
     }
 }
 void render_controls(ApplicationState& app) {
-    ImGui::Begin("Simulation");
+    if (ImGui::Begin("Simulation")) {
+        ImGui::SliderFloat("Force", &app.force, -1.0f, 1.0f, "%.1f N");
 
-    ImGui::SliderFloat("Force", &app.force, -1.0f, 1.0f, "%.1f N");
+        if (ImGui::Button("Reset")) {
+            app.force = 0.0;
+            app.cart_pole.reset(
+                {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Disturb")) {
+            auto state = app.cart_pole.state();
+            state.theta_dot += -0.01;
+            app.cart_pole.reset(state);
+        }
 
-    if (ImGui::Button("Reset")) {
-        app.force = 0.0;
-        app.cart_pole.reset(
-            {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+        ImGui::Separator();
+
+        const auto& state = app.cart_pole.state();
+        ImGui::Text("x       %8.3f m", state.x);
+        ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
+        ImGui::Text("th      %8.3f rad", state.theta);
+        ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
     }
-
-    ImGui::Separator();
-
-    const auto& state = app.cart_pole.state();
-    ImGui::Text("x       %8.3f m", state.x);
-    ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
-    ImGui::Text("th      %8.3f rad", state.theta);
-    ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
-
     ImGui::End();
 }
 
@@ -295,9 +300,9 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
                              sim_result_buffer.size(), spec);
             ImPlot::EndPlot();
         }
-
-        ImGui::End();
     }
+
+    ImGui::End();
 }
 
 void capture_signals(SignalsBuffer& sim_result_buffer,
