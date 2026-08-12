@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdio>
+#include <iomanip>
 
 #include "cart_pole.hpp"
 #include "signals_buffer.hpp"
@@ -17,13 +19,13 @@
 #include <stdexcept>
 
 static constexpr double sim_dt = 1e-3;
-static constexpr double sim_results_time_window = 10.0;
-static constexpr std::size_t sim_results_samples
-    = static_cast<std::size_t>(sim_results_time_window / sim_dt);
+static constexpr double telemetry_dt = 1e-2;
+static constexpr double telemetry_history_sec = 10.0;
 
 struct SimState {
     double time{0.0};
     double accumulator{0.0};
+    double telemetry_accumulator{0.0};
     bool is_running{true};
     std::chrono::steady_clock::time_point prev_time{};
 };
@@ -38,12 +40,14 @@ void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
 
-bool sim_step(SimState& sim, ApplicationState& app);
+bool sim_step(SimState& sim, ApplicationState& app,
+              SignalsBuffer& signals_buffer);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer);
 void capture_signals(SignalsBuffer& sim_result_buffer,
                      const ApplicationState& app, const SimState& sim);
+int get_signals_buffer_size();
 
 int main() {
     GLFWwindow* window = setup_glfw();
@@ -66,14 +70,25 @@ int main() {
     SimState sim{.time = 0.0,
                  .accumulator = 0.0,
                  .prev_time = std::chrono::steady_clock::now()};
-    SignalsBuffer sim_result_buffer(static_cast<int>(sim_results_samples));
+
+    SignalsBuffer sim_result_buffer(get_signals_buffer_size());
     capture_signals(sim_result_buffer, app, sim);
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        if (sim_step(sim, app)) {
-            capture_signals(sim_result_buffer, app, sim);
+        if (sim_step(sim, app, sim_result_buffer)) {
+            // capture_signals(sim_result_buffer, app, sim);
+        }
+
+        {
+            float t_start = sim_result_buffer.front().t;
+            float t_end = sim_result_buffer.last().t;
+            std::printf(
+                "buffer - size: %d/%d - t start: %5.2f s - t end: %5.2f s - "
+                "delta: %5.2f s\r",
+                sim_result_buffer.size(), sim_result_buffer.get_max_size(),
+                t_start, t_end, t_end - t_start);
         }
 
         ImGui_ImplOpenGL2_NewFrame();
@@ -159,7 +174,8 @@ void cleanup_imgui() {
     ImGui::DestroyContext();
 }
 
-bool sim_step(SimState& sim, ApplicationState& app) {
+bool sim_step(SimState& sim, ApplicationState& app,
+              SignalsBuffer& signals_buffer) {
     const auto current_time = std::chrono::steady_clock::now();
     const double frame_time = std::min(
         std::chrono::duration<double>(current_time - sim.prev_time).count(),
@@ -173,6 +189,12 @@ bool sim_step(SimState& sim, ApplicationState& app) {
             sim.time += sim_dt;
             app.cart_pole.step(app.force, sim_dt);
             sim.accumulator -= sim_dt;
+            sim.telemetry_accumulator += sim_dt;
+
+            if (sim.telemetry_accumulator >= telemetry_dt) {
+                capture_signals(signals_buffer, app, sim);
+                sim.telemetry_accumulator -= telemetry_dt;
+            }
         }
         return true;
     }
@@ -206,6 +228,9 @@ void render_controls(ApplicationState& app, SimState& sim) {
         ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
         ImGui::Text("th      %8.3f rad", state.theta);
         ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
+
+        ImGui::Separator();
+        ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
     }
     ImGui::End();
 }
@@ -269,7 +294,7 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
     if (ImGui::Begin("Plots")) {
         if (ImPlot::BeginPlot("Cart Pole State",
                               ImVec2{-1, ImGui::GetTextLineHeight() * 30})) {
-            const float history = static_cast<float>(sim_results_time_window);
+            const float history = static_cast<float>(telemetry_history_sec);
             ImPlot::SetupAxes("time [sec]", nullptr);
             ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                     ImGuiCond_Always);
@@ -298,7 +323,7 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
 
         if (ImPlot::BeginPlot("Cart Force",
                               ImVec2{-1, ImGui::GetTextLineHeight() * 15})) {
-            const float history = static_cast<float>(sim_results_time_window);
+            const float history = static_cast<float>(telemetry_history_sec);
             ImPlot::SetupAxes("time [sec]", "F [N]");
             ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                     ImGuiCond_Always);
@@ -325,4 +350,9 @@ void capture_signals(SignalsBuffer& sim_result_buffer,
          .theta = static_cast<float>(app.cart_pole.state().theta),
          .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
          .force = static_cast<float>(app.force)});
+}
+
+int get_signals_buffer_size() {
+    int buffer_size = static_cast<int>(telemetry_history_sec / telemetry_dt);
+    return buffer_size;
 }

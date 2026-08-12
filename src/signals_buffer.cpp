@@ -29,3 +29,11 @@ int SignalsBuffer::size() const { return data.size(); }
 SignalsBuffer::SignalsBuffer(int max_size) : max_size_(max_size), offset_(0) {
     data.reserve(max_size);
 }
+const SignalsBuffer::Signals &SignalsBuffer::front() const {
+    return data[offset_];
+}
+
+const SignalsBuffer::Signals &SignalsBuffer::last() const {
+    int idx = (offset_ + data.size() - 1) % max_size_;
+    return data[idx];
+}

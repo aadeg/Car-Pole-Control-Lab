@@ -38,4 +38,8 @@ class SignalsBuffer {
     const ImVector<Signals> &get_data_ref() const;
 
     int size() const;
+
+    const Signals &front() const;
+
+    const Signals &last() const;
 };
