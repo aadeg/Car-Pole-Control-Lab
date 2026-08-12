@@ -24,6 +24,7 @@ static constexpr std::size_t sim_results_samples
 struct SimState {
     double time{0.0};
     double accumulator{0.0};
+    bool is_running{true};
     std::chrono::steady_clock::time_point prev_time{};
 };
 
@@ -37,9 +38,9 @@ void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
 
-void sim_step(SimState& sim, ApplicationState& app);
+bool sim_step(SimState& sim, ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
-void render_controls(ApplicationState& app);
+void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer);
 void capture_signals(SignalsBuffer& sim_result_buffer,
                      const ApplicationState& app, const SimState& sim);
@@ -71,8 +72,9 @@ int main() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        sim_step(sim, app);
-        capture_signals(sim_result_buffer, app, sim);
+        if (sim_step(sim, app)) {
+            capture_signals(sim_result_buffer, app, sim);
+        }
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -80,7 +82,7 @@ int main() {
 
         // Rendering
         render_cart_pole(app.cart_pole.state());
-        render_controls(app);
+        render_controls(app, sim);
         render_plots(sim, sim_result_buffer);
 
         ImGui::Render();
@@ -157,7 +159,7 @@ void cleanup_imgui() {
     ImGui::DestroyContext();
 }
 
-void sim_step(SimState& sim, ApplicationState& app) {
+bool sim_step(SimState& sim, ApplicationState& app) {
     const auto current_time = std::chrono::steady_clock::now();
     const double frame_time = std::min(
         std::chrono::duration<double>(current_time - sim.prev_time).count(),
@@ -165,23 +167,32 @@ void sim_step(SimState& sim, ApplicationState& app) {
 
     sim.prev_time = current_time;
 
-    sim.accumulator += frame_time;
-    while (sim.accumulator >= sim_dt) {
-        sim.time += sim_dt;
-        app.cart_pole.step(app.force, sim_dt);
-        sim.accumulator -= sim_dt;
+    if (sim.is_running) {
+        sim.accumulator += frame_time;
+        while (sim.accumulator >= sim_dt) {
+            sim.time += sim_dt;
+            app.cart_pole.step(app.force, sim_dt);
+            sim.accumulator -= sim_dt;
+        }
+        return true;
     }
+    return false;
 }
-void render_controls(ApplicationState& app) {
+void render_controls(ApplicationState& app, SimState& sim) {
     if (ImGui::Begin("Simulation")) {
         ImGui::SliderFloat("Force", &app.force, -1.0f, 1.0f, "%.1f N");
 
+        if (ImGui::Button(sim.is_running ? "Pause###PlayPauseBtn"
+                                         : "Play###PlayPauseBtn")) {
+            sim.is_running = !sim.is_running;
+        }
+        ImGui::SameLine();
         if (ImGui::Button("Reset")) {
             app.force = 0.0;
             app.cart_pole.reset(
                 {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
         }
-        ImGui::SameLine();
+
         if (ImGui::Button("Disturb")) {
             auto state = app.cart_pole.state();
             state.theta_dot += -0.01;
