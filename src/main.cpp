@@ -1,12 +1,4 @@
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdio>
-#include <iomanip>
-
-#include "cart_pole.hpp"
-#include "signals_buffer.hpp"
-
+#include <utility>
 #define GL_SILENCE_DEPRECATION
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -14,9 +6,19 @@
 #include <imgui_impl_opengl2.h>
 #include <implot.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdio>
+#include <functional>
+#include <iomanip>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
+
+#include "cart_pole.hpp"
+#include "signals_buffer.hpp"
 
 static constexpr double sim_dt = 1e-3;
 static constexpr double telemetry_dt = 1e-2;
@@ -30,6 +32,11 @@ struct SimState {
     std::chrono::steady_clock::time_point prev_time{};
 };
 
+struct TelemetryState {
+    double accumulator{0.0};
+    SignalsBuffer buffer;
+};
+
 struct ApplicationState {
     CartPole cart_pole;
     float force;
@@ -40,14 +47,18 @@ void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
 
-bool sim_step(SimState& sim, ApplicationState& app,
-              SignalsBuffer& signals_buffer);
+bool sim_step(
+    SimState& sim, ApplicationState& app,
+    std::optional<
+        std::function<void(const ApplicationState&, const SimState&, double)>>
+        callback
+    = std::nullopt);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
-void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer);
-void capture_signals(SignalsBuffer& sim_result_buffer,
+void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
+void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
-int get_signals_buffer_size();
+int telemetry_buffer_size();
 
 int main() {
     GLFWwindow* window = setup_glfw();
@@ -71,25 +82,24 @@ int main() {
                  .accumulator = 0.0,
                  .prev_time = std::chrono::steady_clock::now()};
 
-    SignalsBuffer sim_result_buffer(get_signals_buffer_size());
-    capture_signals(sim_result_buffer, app, sim);
+    // Telemetry
+    TelemetryState telemetry{.accumulator = 0.0,
+                             .buffer{telemetry_buffer_size()}};
+    auto on_simulation_step = [&telemetry](const ApplicationState& app,
+                                           const SimState& sim, double dt) {
+        telemetry.accumulator += dt;
+
+        while (telemetry.accumulator >= telemetry_dt) {
+            capture_signals(telemetry.buffer, app, sim);
+            telemetry.accumulator -= telemetry_dt;
+        }
+    };
+    capture_signals(telemetry.buffer, app, sim);
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        if (sim_step(sim, app, sim_result_buffer)) {
-            // capture_signals(sim_result_buffer, app, sim);
-        }
-
-        {
-            float t_start = sim_result_buffer.front().t;
-            float t_end = sim_result_buffer.last().t;
-            std::printf(
-                "buffer - size: %d/%d - t start: %5.2f s - t end: %5.2f s - "
-                "delta: %5.2f s\r",
-                sim_result_buffer.size(), sim_result_buffer.get_max_size(),
-                t_start, t_end, t_end - t_start);
-        }
+        sim_step(sim, app, on_simulation_step);
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -98,7 +108,7 @@ int main() {
         // Rendering
         render_cart_pole(app.cart_pole.state());
         render_controls(app, sim);
-        render_plots(sim, sim_result_buffer);
+        render_plots(sim, telemetry.buffer);
 
         ImGui::Render();
 
@@ -174,8 +184,11 @@ void cleanup_imgui() {
     ImGui::DestroyContext();
 }
 
-bool sim_step(SimState& sim, ApplicationState& app,
-              SignalsBuffer& signals_buffer) {
+bool sim_step(
+    SimState& sim, ApplicationState& app,
+    std::optional<
+        std::function<void(const ApplicationState&, const SimState&, double)>>
+        callback) {
     const auto current_time = std::chrono::steady_clock::now();
     const double frame_time = std::min(
         std::chrono::duration<double>(current_time - sim.prev_time).count(),
@@ -189,11 +202,9 @@ bool sim_step(SimState& sim, ApplicationState& app,
             sim.time += sim_dt;
             app.cart_pole.step(app.force, sim_dt);
             sim.accumulator -= sim_dt;
-            sim.telemetry_accumulator += sim_dt;
 
-            if (sim.telemetry_accumulator >= telemetry_dt) {
-                capture_signals(signals_buffer, app, sim);
-                sim.telemetry_accumulator -= telemetry_dt;
+            if (callback.has_value()) {
+                callback.value()(app, sim, sim_dt);
             }
         }
         return true;
@@ -290,7 +301,7 @@ void render_cart_pole(const CartPoleState& state) {
     ImGui::End();
 }
 
-void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
+void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
     if (ImGui::Begin("Plots")) {
         if (ImPlot::BeginPlot("Cart Pole State",
                               ImVec2{-1, ImGui::GetTextLineHeight() * 30})) {
@@ -300,24 +311,24 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
                                     ImGuiCond_Always);
             ImPlot::SetupAxisLimits(ImAxis_Y1, -10.0f, 10.0f);
             ImPlotSpec spec;
-            spec.Offset = sim_result_buffer.get_offset();
+            spec.Offset = telemetry_buffer.get_offset();
             spec.Stride = sizeof(SignalsBuffer::Signals);
             ImPlot::PlotLine("x      [m]",
-                             &sim_result_buffer.get_data_ref()[0].t,
-                             &sim_result_buffer.get_data_ref()[0].x,
-                             sim_result_buffer.size(), spec);
+                             &telemetry_buffer.get_data_ref()[0].t,
+                             &telemetry_buffer.get_data_ref()[0].x,
+                             telemetry_buffer.size(), spec);
             ImPlot::PlotLine("x_dot  [m/s]",
-                             &sim_result_buffer.get_data_ref()[0].t,
-                             &sim_result_buffer.get_data_ref()[0].x_dot,
-                             sim_result_buffer.size(), spec);
+                             &telemetry_buffer.get_data_ref()[0].t,
+                             &telemetry_buffer.get_data_ref()[0].x_dot,
+                             telemetry_buffer.size(), spec);
             ImPlot::PlotLine("th     [rad]",
-                             &sim_result_buffer.get_data_ref()[0].t,
-                             &sim_result_buffer.get_data_ref()[0].theta,
-                             sim_result_buffer.size(), spec);
+                             &telemetry_buffer.get_data_ref()[0].t,
+                             &telemetry_buffer.get_data_ref()[0].theta,
+                             telemetry_buffer.size(), spec);
             ImPlot::PlotLine("th_dot [rad/s]",
-                             &sim_result_buffer.get_data_ref()[0].t,
-                             &sim_result_buffer.get_data_ref()[0].theta_dot,
-                             sim_result_buffer.size(), spec);
+                             &telemetry_buffer.get_data_ref()[0].t,
+                             &telemetry_buffer.get_data_ref()[0].theta_dot,
+                             telemetry_buffer.size(), spec);
             ImPlot::EndPlot();
         }
 
@@ -329,11 +340,11 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
                                     ImGuiCond_Always);
             ImPlot::SetupAxisLimits(ImAxis_Y1, -1.0f, 1.0f);
             ImPlotSpec spec;
-            spec.Offset = sim_result_buffer.get_offset();
+            spec.Offset = telemetry_buffer.get_offset();
             spec.Stride = sizeof(SignalsBuffer::Signals);
-            ImPlot::PlotLine("F [N]", &sim_result_buffer.get_data_ref()[0].t,
-                             &sim_result_buffer.get_data_ref()[0].force,
-                             sim_result_buffer.size(), spec);
+            ImPlot::PlotLine("F [N]", &telemetry_buffer.get_data_ref()[0].t,
+                             &telemetry_buffer.get_data_ref()[0].force,
+                             telemetry_buffer.size(), spec);
             ImPlot::EndPlot();
         }
     }
@@ -341,9 +352,9 @@ void render_plots(SimState& sim, const SignalsBuffer& sim_result_buffer) {
     ImGui::End();
 }
 
-void capture_signals(SignalsBuffer& sim_result_buffer,
+void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim) {
-    sim_result_buffer.add_result(
+    telemetry_buffer.add_result(
         {.t = static_cast<float>(sim.time),
          .x = static_cast<float>(app.cart_pole.state().x),
          .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
@@ -352,7 +363,8 @@ void capture_signals(SignalsBuffer& sim_result_buffer,
          .force = static_cast<float>(app.force)});
 }
 
-int get_signals_buffer_size() {
-    int buffer_size = static_cast<int>(telemetry_history_sec / telemetry_dt);
+int telemetry_buffer_size() {
+    int buffer_size
+        = static_cast<int>(std::ceil(telemetry_history_sec / telemetry_dt));
     return buffer_size;
 }
