@@ -1,0 +1,15 @@
+[project]
+name = "inverted-pendulum-lab"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "control>=0.10.2",
+    "ipykernel>=7.3.0",
+    "jupyterlab>=4.6.3",
+    "matplotlib>=3.11.1",
+    "numpy>=2.5.2",
+    "scipy>=1.18.0",
+    "sympy>=1.14.0",
+]
