@@ -47,6 +47,7 @@ struct ApplicationState {
     bool enable_ctrl{true};
     float x_ref{0.0};
     float manual_force{0.0};
+    float force_limit{5.0};
 };
 
 GLFWwindow* setup_glfw();
@@ -221,6 +222,9 @@ bool sim_step(
                 const auto& state = app.cart_pole.state();
                 app.force = app.ctrl.compute_force(state, app.x_ref);
             }
+            app.force
+                = std::clamp(app.force, -static_cast<double>(app.force_limit),
+                             static_cast<double>(app.force_limit));
             app.cart_pole.step(app.force, sim_dt);
             sim.accumulator -= sim_dt;
 
@@ -235,6 +239,9 @@ bool sim_step(
 void render_controls(ApplicationState& app, SimState& sim) {
     if (ImGui::Begin("Simulation")) {
         ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
+
+        ImGui::SliderFloat("Force Limit", &app.force_limit, 0.0f, 20.0f,
+                           "%.0f N");
 
         ImGui::BeginDisabled(app.enable_ctrl);
         ImGui::SliderFloat("Force", &app.manual_force, -1.0f, 1.0f, "%.1f N");
