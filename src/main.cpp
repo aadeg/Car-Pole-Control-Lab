@@ -359,7 +359,10 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
                 ImPlotSpec spec;
                 spec.Offset = telemetry_buffer.get_offset();
                 spec.Stride = sizeof(SignalsBuffer::Signals);
-                ImPlot::PlotLine("x     [m]", &telemetry_data[0].t,
+                ImPlot::PlotLine("x_ref", &telemetry_data[0].t,
+                                 &telemetry_data[0].x_ref,
+                                 telemetry_buffer.size(), spec);
+                ImPlot::PlotLine("x", &telemetry_data[0].t,
                                  &telemetry_data[0].x, telemetry_buffer.size(),
                                  spec);
                 ImPlot::EndPlot();
@@ -373,7 +376,7 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
                 ImPlotSpec spec;
                 spec.Offset = telemetry_buffer.get_offset();
                 spec.Stride = sizeof(SignalsBuffer::Signals);
-                ImPlot::PlotLine("th     [rad]", &telemetry_data[0].t,
+                ImPlot::PlotLine("th", &telemetry_data[0].t,
                                  &telemetry_data[0].theta,
                                  telemetry_buffer.size(), spec);
                 ImPlot::EndPlot();
@@ -426,6 +429,7 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
          .theta = static_cast<float>(app.cart_pole.state().theta),
          .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
+         .x_ref = static_cast<float>(app.x_ref),
          .force_command = static_cast<float>(app.force_command),
          .force_applied = static_cast<float>(app.force_applied),
          .force_limit_min = static_cast<float>(-app.force_limit),
