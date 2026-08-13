@@ -255,6 +255,7 @@ void render_controls(ApplicationState& app, SimState& sim) {
         ImGui::SameLine();
         if (ImGui::Button("Reset")) {
             app.manual_force = 0.0;
+            app.x_ref = 0.0;
             app.cart_pole.reset(
                 {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
         }
