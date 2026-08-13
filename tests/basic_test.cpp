@@ -4,6 +4,7 @@
 
 #include "cart_pole.hpp"
 #include "catch2/catch_approx.hpp"
+#include "controller.hpp"
 
 TEST_CASE("basic sanity check") { REQUIRE(1 + 1 == 2); }
 
@@ -79,4 +80,18 @@ TEST_CASE("cart pole force sign check", "[cart_pole]") {
 
     REQUIRE(cart_pole.state().x_dot > 0.0);
     REQUIRE(cart_pole.state().theta_dot > 0.0);
+}
+
+// StateFeedbackController
+TEST_CASE("controller force when state is equals to reference",
+          "[controller]") {
+    double x_ref = 1.0;
+    CartPoleState state{
+        .x = x_ref, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0};
+
+    StateFeedbackController ctrl{
+        {.x = -100.0, .x_dot = -310.0, .theta = 2300.0, .theta_dot = 270.0}};
+
+    double force = ctrl.compute_force(state, x_ref);
+    REQUIRE(force == Catch::Approx(0.0));
 }
