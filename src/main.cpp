@@ -42,7 +42,8 @@ struct TelemetryState {
 struct ApplicationState {
     CartPole cart_pole;
     StateFeedbackController ctrl;
-    double force{0.0};
+    double force_command{0.0};
+    double force_applied{0.0};
 
     bool enable_ctrl{true};
     float x_ref{0.0};
@@ -217,15 +218,15 @@ bool sim_step(
         while (sim.accumulator >= sim_dt) {
             sim.time += sim_dt;
 
-            app.force = app.manual_force;
+            app.force_command = app.manual_force;
             if (app.enable_ctrl) {
                 const auto& state = app.cart_pole.state();
-                app.force = app.ctrl.compute_force(state, app.x_ref);
+                app.force_command = app.ctrl.compute_force(state, app.x_ref);
             }
-            app.force
-                = std::clamp(app.force, -static_cast<double>(app.force_limit),
-                             static_cast<double>(app.force_limit));
-            app.cart_pole.step(app.force, sim_dt);
+            app.force_applied = std::clamp(
+                app.force_command, -static_cast<double>(app.force_limit),
+                static_cast<double>(app.force_limit));
+            app.cart_pole.step(app.force_applied, sim_dt);
             sim.accumulator -= sim_dt;
 
             if (callback.has_value()) {
@@ -340,9 +341,11 @@ void render_cart_pole(const CartPoleState& state) {
 }
 
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
+    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+
     if (ImGui::Begin("Plots")) {
         if (ImPlot::BeginPlot("Cart Pole State",
-                              ImVec2{-1, ImGui::GetTextLineHeight() * 30})) {
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 20})) {
             const float history = static_cast<float>(telemetry_history_sec);
             ImPlot::SetupAxes("time [sec]", nullptr);
             ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
@@ -351,38 +354,53 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
             ImPlotSpec spec;
             spec.Offset = telemetry_buffer.get_offset();
             spec.Stride = sizeof(SignalsBuffer::Signals);
-            ImPlot::PlotLine("x      [m]",
-                             &telemetry_buffer.get_data_ref()[0].t,
-                             &telemetry_buffer.get_data_ref()[0].x,
-                             telemetry_buffer.size(), spec);
-            ImPlot::PlotLine("x_dot  [m/s]",
-                             &telemetry_buffer.get_data_ref()[0].t,
-                             &telemetry_buffer.get_data_ref()[0].x_dot,
-                             telemetry_buffer.size(), spec);
-            ImPlot::PlotLine("th     [rad]",
-                             &telemetry_buffer.get_data_ref()[0].t,
-                             &telemetry_buffer.get_data_ref()[0].theta,
-                             telemetry_buffer.size(), spec);
-            ImPlot::PlotLine("th_dot [rad/s]",
-                             &telemetry_buffer.get_data_ref()[0].t,
-                             &telemetry_buffer.get_data_ref()[0].theta_dot,
+            ImPlot::PlotLine("x      [m]", &telemetry_data[0].t,
+                             &telemetry_data[0].x, telemetry_buffer.size(),
+                             spec);
+            ImPlot::PlotLine("x_dot  [m/s]", &telemetry_data[0].t,
+                             &telemetry_data[0].x_dot, telemetry_buffer.size(),
+                             spec);
+            ImPlot::PlotLine("th     [rad]", &telemetry_data[0].t,
+                             &telemetry_data[0].theta, telemetry_buffer.size(),
+                             spec);
+            ImPlot::PlotLine("th_dot [rad/s]", &telemetry_data[0].t,
+                             &telemetry_data[0].theta_dot,
                              telemetry_buffer.size(), spec);
             ImPlot::EndPlot();
         }
 
         if (ImPlot::BeginPlot("Cart Force",
-                              ImVec2{-1, ImGui::GetTextLineHeight() * 15})) {
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 20})) {
             const float history = static_cast<float>(telemetry_history_sec);
             ImPlot::SetupAxes("time [sec]", "F [N]");
             ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                     ImGuiCond_Always);
-            ImPlot::SetupAxisLimits(ImAxis_Y1, -1.0f, 1.0f);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, -21.0f, 21.0f);
+
             ImPlotSpec spec;
             spec.Offset = telemetry_buffer.get_offset();
             spec.Stride = sizeof(SignalsBuffer::Signals);
-            ImPlot::PlotLine("F [N]", &telemetry_buffer.get_data_ref()[0].t,
-                             &telemetry_buffer.get_data_ref()[0].force,
+            spec.FillAlpha = 0.40f;
+            ImPlot::PlotShaded("Limits", &telemetry_data[0].t,
+                               &telemetry_data[0].force_limit_min,
+                               &telemetry_data[0].force_limit_max,
+                               telemetry_buffer.size(), spec);
+
+            spec.FillAlpha = 1.0f;
+            ImPlot::PlotLine("Limits", &telemetry_data[0].t,
+                             &telemetry_data[0].force_limit_min,
                              telemetry_buffer.size(), spec);
+            ImPlot::PlotLine("Limits", &telemetry_data[0].t,
+                             &telemetry_data[0].force_limit_max,
+                             telemetry_buffer.size(), spec);
+
+            ImPlot::PlotLine("Actuated", &telemetry_data[0].t,
+                             &telemetry_data[0].force_applied,
+                             telemetry_buffer.size(), spec);
+            ImPlot::PlotLine("Command", &telemetry_data[0].t,
+                             &telemetry_data[0].force_command,
+                             telemetry_buffer.size(), spec);
+
             ImPlot::EndPlot();
         }
     }
@@ -398,7 +416,10 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
          .theta = static_cast<float>(app.cart_pole.state().theta),
          .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
-         .force = static_cast<float>(app.force)});
+         .force_command = static_cast<float>(app.force_command),
+         .force_applied = static_cast<float>(app.force_applied),
+         .force_limit_min = static_cast<float>(-app.force_limit),
+         .force_limit_max = static_cast<float>(app.force_limit)});
 }
 
 int telemetry_buffer_size() {
