@@ -79,8 +79,11 @@ int main() {
                                        .pole_length = 0.5,
                                        .gravity = 9.81,
                                        .cart_damping = 0.0};
-    StateFeedbackControllerGains ctrl_gains{
-        .x = -100.0, .x_dot = -310.0, .theta = 2300.0, .theta_dot = 270.0};
+
+    StateFeedbackControllerGains ctrl_gains{.x = -20.38735984,
+                                            .x_dot = -33.63914373,
+                                            .theta = 170.90867992,
+                                            .theta_dot = 33.31957187};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
                          .ctrl{ctrl_gains},
                          .manual_force = 0.0,
