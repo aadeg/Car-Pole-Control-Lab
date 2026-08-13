@@ -352,7 +352,7 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
                                   ImVec2{-1, ImGui::GetTextLineHeight() * 40},
                                   subplot_flags)) {
             if (ImPlot::BeginPlot("Cart Position")) {
-                // ImPlot::SetupAxes("time [sec]", nullptr);
+                ImPlot::SetupAxes(nullptr, "[m]");
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, -5.0f, 5.0f);
@@ -366,7 +366,7 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
             }
 
             if (ImPlot::BeginPlot("Pole Angle")) {
-                // ImPlot::SetupAxes("time [sec]", nullptr);
+                ImPlot::SetupAxes(nullptr, "[rad]");
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, -6.0f, 6.0f);
@@ -380,7 +380,7 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
             }
 
             if (ImPlot::BeginPlot("Force")) {
-                ImPlot::SetupAxes("time [sec]", "F [N]");
+                ImPlot::SetupAxes("time [sec]", "[N]");
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, -21.0f, 21.0f);
