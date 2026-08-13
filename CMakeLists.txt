@@ -73,6 +73,7 @@ add_executable(pendulum_app
     src/cart_pole.cpp
     src/signals_buffer.cpp
     src/controller.cpp
+    src/utils.cpp
 )
 
 target_link_libraries(pendulum_app PRIVATE
@@ -89,6 +90,7 @@ add_executable(pendulum_tests
     tests/basic_test.cpp
     src/cart_pole.cpp
     src/controller.cpp
+    src/utils.cpp
 )
 
 target_include_directories(pendulum_tests PRIVATE
