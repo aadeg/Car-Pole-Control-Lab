@@ -3,3 +3,4 @@ build/
 .DS_Store
 imgui.ini
 *.code-workspace
+notebooks/.ipynb_checkpoints/
