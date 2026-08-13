@@ -1,11 +1,10 @@
 #include "controller.hpp"
 
 #include <cmath>
-#include <memory>
 
 StateFeedbackController::StateFeedbackController(
     StateFeedbackControllerGains gains)
-    : gains_{std::move(gains)} {}
+    : gains_{gains} {}
 
 double StateFeedbackController::compute_force(const CartPoleState& state,
                                               double x_ref) const {
