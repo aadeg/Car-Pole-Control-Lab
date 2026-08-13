@@ -10,7 +10,10 @@ class SignalsBuffer {
         float x_dot;
         float theta;
         float theta_dot;
-        float force;
+        float force_command;
+        float force_applied;
+        float force_limit_min;
+        float force_limit_max;
     };
 
    private:
