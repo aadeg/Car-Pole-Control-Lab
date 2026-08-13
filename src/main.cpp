@@ -341,43 +341,45 @@ void render_cart_pole(const CartPoleState& state) {
 }
 
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
+    static constexpr float history = static_cast<float>(telemetry_history_sec);
     const auto& telemetry_data = telemetry_buffer.get_data_ref();
 
     if (ImGui::Begin("Plots")) {
         static constexpr ImPlotSubplotFlags subplot_flags
             = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
               | ImPlotSubplotFlags_LinkAllX;
-        if (ImPlot::BeginSubplots("", 2, 1,
+        if (ImPlot::BeginSubplots("", 3, 1,
                                   ImVec2{-1, ImGui::GetTextLineHeight() * 40},
                                   subplot_flags)) {
-            if (ImPlot::BeginPlot(
-                    "State", ImVec2{-1, ImGui::GetTextLineHeight() * 20})) {
-                const float history = static_cast<float>(telemetry_history_sec);
-                ImPlot::SetupAxes("time [sec]", nullptr);
+            if (ImPlot::BeginPlot("Cart Position")) {
+                // ImPlot::SetupAxes("time [sec]", nullptr);
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
-                ImPlot::SetupAxisLimits(ImAxis_Y1, -10.0f, 10.0f);
+                ImPlot::SetupAxisLimits(ImAxis_Y1, -5.0f, 5.0f);
                 ImPlotSpec spec;
                 spec.Offset = telemetry_buffer.get_offset();
                 spec.Stride = sizeof(SignalsBuffer::Signals);
-                ImPlot::PlotLine("x      [m]", &telemetry_data[0].t,
+                ImPlot::PlotLine("x     [m]", &telemetry_data[0].t,
                                  &telemetry_data[0].x, telemetry_buffer.size(),
                                  spec);
-                ImPlot::PlotLine("x_dot  [m/s]", &telemetry_data[0].t,
-                                 &telemetry_data[0].x_dot,
-                                 telemetry_buffer.size(), spec);
+                ImPlot::EndPlot();
+            }
+
+            if (ImPlot::BeginPlot("Pole Angle")) {
+                // ImPlot::SetupAxes("time [sec]", nullptr);
+                ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                        ImGuiCond_Always);
+                ImPlot::SetupAxisLimits(ImAxis_Y1, -6.0f, 6.0f);
+                ImPlotSpec spec;
+                spec.Offset = telemetry_buffer.get_offset();
+                spec.Stride = sizeof(SignalsBuffer::Signals);
                 ImPlot::PlotLine("th     [rad]", &telemetry_data[0].t,
                                  &telemetry_data[0].theta,
-                                 telemetry_buffer.size(), spec);
-                ImPlot::PlotLine("th_dot [rad/s]", &telemetry_data[0].t,
-                                 &telemetry_data[0].theta_dot,
                                  telemetry_buffer.size(), spec);
                 ImPlot::EndPlot();
             }
 
-            if (ImPlot::BeginPlot(
-                    "Force", ImVec2{-1, ImGui::GetTextLineHeight() * 20})) {
-                const float history = static_cast<float>(telemetry_history_sec);
+            if (ImPlot::BeginPlot("Force")) {
                 ImPlot::SetupAxes("time [sec]", "F [N]");
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
@@ -387,23 +389,23 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
                 spec.Offset = telemetry_buffer.get_offset();
                 spec.Stride = sizeof(SignalsBuffer::Signals);
                 spec.FillAlpha = 0.40f;
-                ImPlot::PlotShaded("Limits", &telemetry_data[0].t,
+                ImPlot::PlotShaded("limits", &telemetry_data[0].t,
                                    &telemetry_data[0].force_limit_min,
                                    &telemetry_data[0].force_limit_max,
                                    telemetry_buffer.size(), spec);
 
                 spec.FillAlpha = 1.0f;
-                ImPlot::PlotLine("Limits", &telemetry_data[0].t,
+                ImPlot::PlotLine("limits", &telemetry_data[0].t,
                                  &telemetry_data[0].force_limit_min,
                                  telemetry_buffer.size(), spec);
-                ImPlot::PlotLine("Limits", &telemetry_data[0].t,
+                ImPlot::PlotLine("limits", &telemetry_data[0].t,
                                  &telemetry_data[0].force_limit_max,
                                  telemetry_buffer.size(), spec);
 
-                ImPlot::PlotLine("Actuated", &telemetry_data[0].t,
+                ImPlot::PlotLine("actuated", &telemetry_data[0].t,
                                  &telemetry_data[0].force_applied,
                                  telemetry_buffer.size(), spec);
-                ImPlot::PlotLine("Command", &telemetry_data[0].t,
+                ImPlot::PlotLine("command", &telemetry_data[0].t,
                                  &telemetry_data[0].force_command,
                                  telemetry_buffer.size(), spec);
 
