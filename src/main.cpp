@@ -1,6 +1,7 @@
 #include <utility>
 
 #include "controller.hpp"
+#include "utils.hpp"
 #define GL_SILENCE_DEPRECATION
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -373,7 +374,7 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
                 ImPlot::SetupAxes(nullptr, "[rad]");
                 ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                         ImGuiCond_Always);
-                ImPlot::SetupAxisLimits(ImAxis_Y1, -6.0f, 6.0f);
+                ImPlot::SetupAxisLimits(ImAxis_Y1, -3.2f, 3.2f);
                 ImPlotSpec spec;
                 spec.Offset = telemetry_buffer.get_offset();
                 spec.Stride = sizeof(SignalsBuffer::Signals);
@@ -428,7 +429,7 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
         {.t = static_cast<float>(sim.time),
          .x = static_cast<float>(app.cart_pole.state().x),
          .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
-         .theta = static_cast<float>(app.cart_pole.state().theta),
+         .theta = static_cast<float>(wrap_to_pi(app.cart_pole.state().theta)),
          .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
          .x_ref = static_cast<float>(app.x_ref),
          .force_command = static_cast<float>(app.force_command),
