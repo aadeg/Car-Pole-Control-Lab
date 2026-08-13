@@ -1,4 +1,6 @@
 #include <utility>
+
+#include "controller.hpp"
 #define GL_SILENCE_DEPRECATION
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -39,7 +41,12 @@ struct TelemetryState {
 
 struct ApplicationState {
     CartPole cart_pole;
-    float force;
+    StateFeedbackController ctrl;
+    double force{0.0};
+
+    bool enable_ctrl{true};
+    float x_ref{0.0};
+    float manual_force{0.0};
 };
 
 GLFWwindow* setup_glfw();
@@ -72,7 +79,12 @@ int main() {
                                        .pole_length = 0.5,
                                        .gravity = 9.81,
                                        .cart_damping = 0.0};
-    ApplicationState app{.cart_pole = CartPole{cart_pole_params}, .force = 0.0};
+    StateFeedbackControllerGains ctrl_gains{
+        .x = -100.0, .x_dot = -310.0, .theta = 2300.0, .theta_dot = 270.0};
+    ApplicationState app{.cart_pole = CartPole{cart_pole_params},
+                         .ctrl{ctrl_gains},
+                         .manual_force = 0.0,
+                         .enable_ctrl = true};
 
     app.cart_pole.reset(
         {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
@@ -200,6 +212,12 @@ bool sim_step(
         sim.accumulator += frame_time;
         while (sim.accumulator >= sim_dt) {
             sim.time += sim_dt;
+
+            app.force = app.manual_force;
+            if (app.enable_ctrl) {
+                const auto& state = app.cart_pole.state();
+                app.force = app.ctrl.compute_force(state, app.x_ref);
+            }
             app.cart_pole.step(app.force, sim_dt);
             sim.accumulator -= sim_dt;
 
@@ -213,7 +231,11 @@ bool sim_step(
 }
 void render_controls(ApplicationState& app, SimState& sim) {
     if (ImGui::Begin("Simulation")) {
-        ImGui::SliderFloat("Force", &app.force, -1.0f, 1.0f, "%.1f N");
+        ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
+
+        ImGui::BeginDisabled(app.enable_ctrl);
+        ImGui::SliderFloat("Force", &app.manual_force, -1.0f, 1.0f, "%.1f N");
+        ImGui::EndDisabled();
 
         if (ImGui::Button(sim.is_running ? "Pause###PlayPauseBtn"
                                          : "Play###PlayPauseBtn")) {
@@ -221,10 +243,16 @@ void render_controls(ApplicationState& app, SimState& sim) {
         }
         ImGui::SameLine();
         if (ImGui::Button("Reset")) {
-            app.force = 0.0;
+            app.manual_force = 0.0;
             app.cart_pole.reset(
                 {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
         }
+
+        if (ImGui::Button(app.enable_ctrl ? "Disable Controller###EnblCtrl"
+                                          : "Enable Controller###EnblCtrl")) {
+            app.enable_ctrl = !app.enable_ctrl;
+        }
+        ImGui::SameLine();
 
         if (ImGui::Button("Disturb")) {
             auto state = app.cart_pole.state();
