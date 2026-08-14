@@ -85,7 +85,7 @@ int main() {
 
     StateFeedbackControllerGains ctrl_gains{.x = -20.38735984,
                                             .x_dot = -33.63914373,
-                                            .theta = 170.90867992,
+                                            .theta = 166.98467992,
                                             .theta_dot = 33.31957187};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
                          .ctrl{ctrl_gains},
