@@ -1,3 +1,5 @@
+#include <cmath>
+#include <cstdlib>
 #include <utility>
 
 #include "controller.hpp"
@@ -17,6 +19,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 
@@ -26,6 +29,9 @@
 static constexpr double sim_dt = 1e-3;
 static constexpr double telemetry_dt = 1e-2;
 static constexpr double telemetry_history_sec = 10.0;
+static constexpr double swing_up_on_threshold = 45.0 * std::numbers::pi / 180.0;
+static constexpr double swing_up_off_threshold
+    = 20.0 * std::numbers::pi / 180.0;
 
 struct SimState {
     double time{0.0};
@@ -43,6 +49,7 @@ struct TelemetryState {
 struct ApplicationState {
     CartPole cart_pole;
     StateFeedbackController ctrl;
+    EnergySwingUpController ctrl_swing_up;
     double force_command{0.0};
     double force_applied{0.0};
 
@@ -63,6 +70,7 @@ bool sim_step(
         std::function<void(const ApplicationState&, const SimState&, double)>>
         callback
     = std::nullopt);
+double ctrl_compute_force(const ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
@@ -87,13 +95,23 @@ int main() {
                                                    .x_dot = -4.32586379,
                                                    .theta = 38.2657359,
                                                    .theta_dot = 8.32203874};
+    EnergySwingUpControllerParams ctrl_swing_up_params = {.cart_mass = 1.0,
+                                                          .pole_mass = 0.1,
+                                                          .pole_length = 0.5,
+                                                          .gravity = 9.81,
+                                                          .cart_damping = 0.0,
+                                                          .k_e = 3.0,
+                                                          .k_p = 1.0};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
                          .ctrl{ctrl_gains_lqr},
+                         .ctrl_swing_up{ctrl_swing_up_params},
                          .manual_force = 0.0,
                          .enable_ctrl = true};
 
-    app.cart_pole.reset(
-        {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+    app.cart_pole.reset({.x = 0.0,
+                         .x_dot = 0.0,
+                         .theta = -std::numbers::pi,
+                         .theta_dot = 0.01});
 
     // Simulation
     SimState sim{.time = 0.0,
@@ -221,8 +239,7 @@ bool sim_step(
 
             app.force_command = app.manual_force;
             if (app.enable_ctrl) {
-                const auto& state = app.cart_pole.state();
-                app.force_command = app.ctrl.compute_force(state, app.x_ref);
+                app.force_command = ctrl_compute_force(app);
             }
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
@@ -238,6 +255,26 @@ bool sim_step(
     }
     return false;
 }
+
+double ctrl_compute_force(const ApplicationState& app) {
+    static int mode = 0;
+    const auto& state = app.cart_pole.state();
+    double theta = wrap_to_pi(state.theta);
+
+    if (mode == 0 && std::abs(theta) < swing_up_off_threshold) {
+        mode = 1;
+    } else if (mode == 1 && std::abs(theta) >= swing_up_on_threshold) {
+        mode = 0;
+    }
+
+    if (mode == 1) {
+        return app.ctrl.compute_force(state, app.x_ref);
+    } else if (mode == 0) {
+        return app.ctrl_swing_up.compute_force(state, app.x_ref);
+    }
+    return 0.0;
+}
+
 void render_controls(ApplicationState& app, SimState& sim) {
     if (ImGui::Begin("Simulation")) {
         ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
@@ -257,8 +294,10 @@ void render_controls(ApplicationState& app, SimState& sim) {
         if (ImGui::Button("Reset")) {
             app.manual_force = 0.0;
             app.x_ref = 0.0;
-            app.cart_pole.reset(
-                {.x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0});
+            app.cart_pole.reset({.x = 0.0,
+                                 .x_dot = 0.0,
+                                 .theta = -std::numbers::pi,
+                                 .theta_dot = 0.01});
         }
 
         if (ImGui::Button(app.enable_ctrl ? "Disable Controller###EnblCtrl"

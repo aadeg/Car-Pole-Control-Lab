@@ -18,3 +18,23 @@ class StateFeedbackController {
    private:
     StateFeedbackControllerGains gains_;
 };
+
+struct EnergySwingUpControllerParams {
+    double cart_mass{};
+    double pole_mass{};
+    double pole_length{};
+    double gravity{9.81};
+    double cart_damping{};
+    double k_e{};
+    double k_p{};
+};
+
+class EnergySwingUpController {
+   public:
+    explicit EnergySwingUpController(EnergySwingUpControllerParams params);
+
+    double compute_force(const CartPoleState& state, double x_ref) const;
+
+   private:
+    EnergySwingUpControllerParams params_;
+};
