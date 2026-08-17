@@ -13,7 +13,8 @@ generic physics or control framework.
 - Dear ImGui / GLFW / OpenGL visualisation
 - Manual force input, play/pause, reset, and disturbances
 - State and force plots using ImPlot
-- State-feedback controller designed by pole placement
+- LQR state-feedback controller for upright stabilisation and cart-position
+  tracking
 - Adjustable cart-position reference and actuator-force limit
 - Separate display of commanded and applied force
 - Catch2 tests for model and controller sanity checks
@@ -45,8 +46,9 @@ The V1 model contains cart mass `M`, pole point mass `m`, pivot-to-mass distance
 
 ## Controller
 
-The current controller is a local state-feedback stabiliser around the upright
-equilibrium:
+The runtime controller is a local state-feedback stabiliser around the upright
+equilibrium. Its gains are currently designed with Linear Quadratic Regulation
+(LQR):
 
 \[
 F_{command} = -K (X - X_{reference}),
@@ -62,6 +64,11 @@ F_{applied} = clamp(F_{command}, -F_{max}, F_{max}).
 
 This distinction is shown in the UI because saturation changes the closed-loop
 behaviour and limits the region in which the linear controller is reliable.
+
+The notebook also includes a pole-placement design. Both methods produce the
+same runtime control-law structure; only the gain vector `K` changes. The C++
+controller therefore remains independent of the method used to design its
+gains.
 
 ## Requirements
 
@@ -100,10 +107,12 @@ ctest --test-dir build --output-on-failure
 `notebooks/cart_pole_analysis.ipynb` contains the analysis workflow:
 
 1. derive the nonlinear equations with Lagrange mechanics;
-2. linearise about the upright equilibrium;
-3. inspect open-loop eigenvalues and controllability;
-4. design a state-feedback controller via pole placement;
-5. simulate the linear closed-loop system.
+2. construct the nonlinear input/output model;
+3. linearise it about the upright equilibrium;
+4. inspect open-loop eigenvalues and controllability;
+5. design state-feedback gains with pole placement and LQR;
+6. simulate the linear and nonlinear closed-loop systems;
+7. study the effect of different actuator-force limits.
 
 The Python environment is managed with `uv`:
 
@@ -122,6 +131,7 @@ src/
   cart_pole.*        Nonlinear model and numerical integration
   controller.*       State-feedback control law
   signals_buffer.*   Plot telemetry ring buffer
+  utils.*            Shared numerical utilities, including angle wrapping
   main.cpp           Application, UI, simulation loop, and actuator limit
 
 tests/
