@@ -83,12 +83,16 @@ int main() {
                                        .gravity = 9.81,
                                        .cart_damping = 0.0};
 
-    StateFeedbackControllerGains ctrl_gains{.x = -20.38735984,
-                                            .x_dot = -33.63914373,
-                                            .theta = 166.98467992,
-                                            .theta_dot = 33.31957187};
+    // StateFeedbackControllerGains ctrl_gains{.x = -20.38735984,
+    //                                         .x_dot = -33.63914373,
+    //                                         .theta = 166.98467992,
+    //                                         .theta_dot = 33.31957187};
+    StateFeedbackControllerGains ctrl_gains_lqr = {.x = -3.16227766,
+                                                   .x_dot = -4.32586379,
+                                                   .theta = 38.2657359,
+                                                   .theta_dot = 8.32203874};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
-                         .ctrl{ctrl_gains},
+                         .ctrl{ctrl_gains_lqr},
                          .manual_force = 0.0,
                          .enable_ctrl = true};
 
