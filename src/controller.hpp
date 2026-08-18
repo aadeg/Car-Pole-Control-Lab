@@ -80,6 +80,7 @@ class CartPoleController {
 
     [[nodiscard]] ControlResult compute(const CartPoleState& state,
                                         double x_ref, double force_limit);
+    void reset();
 
     [[nodiscard]] ControllerMode get_mode() const;
 

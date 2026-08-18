@@ -102,4 +102,6 @@ void CartPoleController::update_mode(const CartPoleState& state,
     }
 }
 
+void CartPoleController::reset() { mode_ = ControllerMode::SwingUp; }
+
 ControllerMode CartPoleController::get_mode() const { return mode_; }

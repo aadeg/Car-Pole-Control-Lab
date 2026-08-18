@@ -70,6 +70,7 @@ bool sim_step(
         std::function<void(const ApplicationState&, const SimState&, double)>>
         callback
     = std::nullopt);
+void reset_state(ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
@@ -124,11 +125,7 @@ int main() {
                          .ctrl{ctrl_params},
                          .manual_force = 0.0,
                          .enable_ctrl = true};
-
-    app.cart_pole.reset({.x = 0.0,
-                         .x_dot = 0.0,
-                         .theta = -std::numbers::pi,
-                         .theta_dot = 0.01});
+    reset_state(app);
 
     // Simulation
     SimState sim{.time = 0.0,
@@ -275,6 +272,16 @@ bool sim_step(
     return false;
 }
 
+void reset_state(ApplicationState& app) {
+    app.manual_force = 0.0;
+    app.x_ref = 0.0;
+    app.ctrl.reset();
+    app.cart_pole.reset({.x = 0.0,
+                         .x_dot = 0.0,
+                         .theta = -std::numbers::pi,
+                         .theta_dot = 0.01});
+}
+
 void render_controls(ApplicationState& app, SimState& sim) {
     if (ImGui::Begin("Simulation")) {
         ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
@@ -292,12 +299,7 @@ void render_controls(ApplicationState& app, SimState& sim) {
         }
         ImGui::SameLine();
         if (ImGui::Button("Reset")) {
-            app.manual_force = 0.0;
-            app.x_ref = 0.0;
-            app.cart_pole.reset({.x = 0.0,
-                                 .x_dot = 0.0,
-                                 .theta = -std::numbers::pi,
-                                 .theta_dot = 0.01});
+            reset_state(app);
         }
 
         if (ImGui::Button(app.enable_ctrl ? "Disable Controller###EnblCtrl"
