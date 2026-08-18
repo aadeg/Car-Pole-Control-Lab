@@ -9,12 +9,19 @@
 
 namespace {
 
+static constexpr EnergySwingUpControllerParams swing_up_params{
+    .cart_mass = 1.0,
+    .pole_mass = 0.1,
+    .pole_length = 0.5,
+    .gravity = 9.81,
+    .cart_damping = 0.2,
+    .k_e = 3.0,
+    .k_p = 1.5,
+};
+
 CartPoleController make_cart_pole_controller() {
     return CartPoleController{
-        {.stabilizer{.x = 2.0,
-                     .x_dot = 0.0,
-                     .theta = 0.0,
-                     .theta_dot = 0.0},
+        {.stabilizer{.x = 2.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0},
          .swing_up{.cart_mass = 1.0,
                    .pole_mass = 0.1,
                    .pole_length = 0.5,
@@ -119,6 +126,103 @@ TEST_CASE("controller force when state is equals to reference",
 
     double force = ctrl.compute_force(state, x_ref);
     REQUIRE(force == Catch::Approx(0.0));
+}
+
+// EnergySwingUpController
+TEST_CASE("energy swing-up controller computes the pole energy",
+          "[energy_swing_up_controller]") {
+    const EnergySwingUpController ctrl{swing_up_params};
+    const double target_energy = swing_up_params.pole_mass
+                                 * swing_up_params.gravity
+                                 * swing_up_params.pole_length;
+
+    SECTION("upright equilibrium has the target energy") {
+        const auto result = ctrl.compute({}, 0.0);
+
+        REQUIRE(result.energy_target == Catch::Approx(target_energy));
+        REQUIRE(result.energy == Catch::Approx(target_energy));
+        REQUIRE(result.cart_acc_target == Catch::Approx(0.0));
+        REQUIRE(result.force == Catch::Approx(0.0));
+    }
+
+    SECTION("downward equilibrium has negative target energy") {
+        const CartPoleState state{
+            .x = 0.0,
+            .x_dot = 0.0,
+            .theta = std::numbers::pi,
+            .theta_dot = 0.0,
+        };
+        const auto result = ctrl.compute(state, 0.0);
+
+        REQUIRE(result.energy_target == Catch::Approx(target_energy));
+        REQUIRE(result.energy == Catch::Approx(-target_energy));
+        REQUIRE(result.cart_acc_target == Catch::Approx(0.0));
+        REQUIRE(result.force == Catch::Approx(0.0).margin(1e-12));
+    }
+
+    SECTION("angular velocity contributes kinetic energy") {
+        const double theta_dot = 2.0;
+        const CartPoleState state{
+            .x = 0.0,
+            .x_dot = 0.0,
+            .theta = std::numbers::pi / 2.0,
+            .theta_dot = theta_dot,
+        };
+        const double expected_energy
+            = 0.5 * swing_up_params.pole_mass * swing_up_params.pole_length
+              * swing_up_params.pole_length * theta_dot * theta_dot;
+
+        const auto result = ctrl.compute(state, 0.0);
+
+        REQUIRE(result.energy == Catch::Approx(expected_energy));
+    }
+}
+
+TEST_CASE("energy swing-up controller applies cart position correction",
+          "[energy_swing_up_controller]") {
+    const EnergySwingUpController ctrl{swing_up_params};
+    const CartPoleState state{
+        .x = -0.5,
+        .x_dot = 0.0,
+        .theta = std::numbers::pi,
+        .theta_dot = 0.0,
+    };
+    const double x_ref = 1.0;
+
+    const auto result = ctrl.compute(state, x_ref);
+
+    REQUIRE(result.cart_acc_target
+            == Catch::Approx(swing_up_params.k_p * (x_ref - state.x)));
+}
+
+TEST_CASE("energy swing-up force realizes the target cart acceleration",
+          "[energy_swing_up_controller]") {
+    const CartPoleParams plant_params{
+        .cart_mass = swing_up_params.cart_mass,
+        .pole_mass = swing_up_params.pole_mass,
+        .pole_length = swing_up_params.pole_length,
+        .gravity = swing_up_params.gravity,
+        .cart_damping = swing_up_params.cart_damping,
+    };
+    const CartPoleState initial_state{
+        .x = 0.4,
+        .x_dot = -0.3,
+        .theta = 1.1,
+        .theta_dot = 0.8,
+    };
+    const double x_ref = -0.2;
+    const double dt = 1e-3;
+    const EnergySwingUpController ctrl{swing_up_params};
+    CartPole cart_pole{plant_params};
+    cart_pole.reset(initial_state);
+
+    const auto result = ctrl.compute(initial_state, x_ref);
+    cart_pole.step(result.force, dt);
+    const double cart_acceleration
+        = (cart_pole.state().x_dot - initial_state.x_dot) / dt;
+
+    REQUIRE(cart_acceleration
+            == Catch::Approx(result.cart_acc_target).epsilon(1e-12));
 }
 
 TEST_CASE("cart pole controller starts in swing-up mode",
