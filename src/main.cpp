@@ -48,8 +48,7 @@ struct TelemetryState {
 
 struct ApplicationState {
     CartPole cart_pole;
-    StateFeedbackController ctrl;
-    EnergySwingUpController ctrl_swing_up;
+    CartPoleController ctrl;
     ControlResult ctrl_result;
     double force_command{0.0};
     double force_applied{0.0};
@@ -71,7 +70,6 @@ bool sim_step(
         std::function<void(const ApplicationState&, const SimState&, double)>>
         callback
     = std::nullopt);
-ControlResult ctrl_compute_force(const ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
@@ -104,20 +102,25 @@ int main() {
                                        .gravity = 9.81,
                                        .cart_damping = 0.0};
 
-    StateFeedbackControllerGains ctrl_gains_lqr = {.x = -3.16227766,
-                                                   .x_dot = -4.32586379,
-                                                   .theta = 38.2657359,
-                                                   .theta_dot = 8.32203874};
-    EnergySwingUpControllerParams ctrl_swing_up_params = {.cart_mass = 1.0,
-                                                          .pole_mass = 0.1,
-                                                          .pole_length = 0.5,
-                                                          .gravity = 9.81,
-                                                          .cart_damping = 0.0,
-                                                          .k_e = 3.0,
-                                                          .k_p = 1.0};
+    CartPoleControllerParams ctrl_params{
+        .stabilizer{.x = -3.16227766,
+                    .x_dot = -4.32586379,
+                    .theta = 38.2657359,
+                    .theta_dot = 8.32203874},
+        .swing_up{.cart_mass = 1.0,
+                  .pole_mass = 0.1,
+                  .pole_length = 0.5,
+                  .gravity = 9.81,
+                  .cart_damping = 0.0,
+                  .k_e = 3.0,
+                  .k_p = 1.0},
+        .switching{.capture_angle = swing_up_off_threshold,
+                   .capture_velocity_angle = 0.5,
+                   .capture_force_fraction = 0.4,
+                   .release_angle = swing_up_on_threshold,
+                   .release_velociy_angle = 1.0}};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
-                         .ctrl{ctrl_gains_lqr},
-                         .ctrl_swing_up{ctrl_swing_up_params},
+                         .ctrl{ctrl_params},
                          .manual_force = 0.0,
                          .enable_ctrl = true};
 
@@ -252,7 +255,8 @@ bool sim_step(
 
             app.force_command = app.manual_force;
             if (app.enable_ctrl) {
-                app.ctrl_result = ctrl_compute_force(app);
+                app.ctrl_result = app.ctrl.compute(app.cart_pole.state(),
+                                                   app.x_ref, app.force_limit);
                 app.force_command = app.ctrl_result.force;
             }
             app.force_applied = std::clamp(
@@ -268,33 +272,6 @@ bool sim_step(
         return true;
     }
     return false;
-}
-
-ControlResult ctrl_compute_force(const ApplicationState& app) {
-    static ControllerMode mode{ControllerMode::SwingUp};
-    const auto& state = app.cart_pole.state();
-    double theta = wrap_to_pi(state.theta);
-
-    if (mode == ControllerMode::SwingUp
-        && std::abs(theta) < swing_up_off_threshold) {
-        mode = ControllerMode::Stabilize;
-    } else if (mode == ControllerMode::Stabilize
-               && std::abs(theta) >= swing_up_on_threshold) {
-        mode = ControllerMode::SwingUp;
-    }
-
-    const EnergySwingUpControllerResult swing_up_res
-        = app.ctrl_swing_up.compute(state, app.x_ref);
-    const double force_stab = app.ctrl.compute_force(state, app.x_ref);
-    const double force
-        = (mode == ControllerMode::Stabilize) ? force_stab : swing_up_res.force;
-
-    const ControlResult res = {.mode = mode,
-                               .force = force,
-                               .energy = swing_up_res.energy,
-                               .energy_target = swing_up_res.energy_target,
-                               .cart_acc_target = swing_up_res.cart_acc_target};
-    return res;
 }
 
 void render_controls(ApplicationState& app, SimState& sim) {

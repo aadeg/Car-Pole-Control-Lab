@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "cart_pole.hpp"
 #include "utils.hpp"
 
 StateFeedbackController::StateFeedbackController(
@@ -52,4 +53,51 @@ EnergySwingUpControllerResult EnergySwingUpController::compute(
             .energy = E,
             .energy_target = E_d,
             .cart_acc_target = u_E};
+}
+
+CartPoleController::CartPoleController(CartPoleControllerParams params)
+    : mode_{ControllerMode::SwingUp},
+      switching_params_{params.switching},
+      stabilizer_{params.stabilizer},
+      swing_up_{params.swing_up} {}
+
+ControlResult CartPoleController::compute(const CartPoleState& state,
+                                          double x_ref, double force_limit) {
+    const double force_stab = stabilizer_.compute_force(state, x_ref);
+    const EnergySwingUpControllerResult swing_up_res
+        = swing_up_.compute(state, x_ref);
+
+    update_mode(state, force_limit, force_stab);
+    const double force = (mode_ == ControllerMode::Stabilize)
+                             ? force_stab
+                             : swing_up_res.force;
+
+    return {.mode = mode_,
+            .force = force,
+            .energy = swing_up_res.energy,
+            .energy_target = swing_up_res.energy_target,
+            .cart_acc_target = swing_up_res.cart_acc_target};
+};
+
+void CartPoleController::update_mode(const CartPoleState& state,
+                                     double force_limit, double force_stab) {
+    const double theta_abs = std::abs(wrap_to_pi(state.theta));
+    const double theta_dot_abs = std::abs(state.theta_dot);
+    const double force_stab_abs = std::abs(force_stab);
+
+    bool can_capture
+        = theta_abs <= switching_params_.capture_angle
+          && theta_dot_abs <= switching_params_.capture_velocity_angle
+          && force_stab_abs
+                 < switching_params_.capture_force_fraction * force_limit;
+
+    bool must_release
+        = theta_abs > switching_params_.release_angle
+          || theta_dot_abs > switching_params_.release_velociy_angle;
+
+    if (mode_ == ControllerMode::SwingUp && can_capture) {
+        mode_ = ControllerMode::Stabilize;
+    } else if (mode_ == ControllerMode::Stabilize && must_release) {
+        mode_ = ControllerMode::SwingUp;
+    }
 }

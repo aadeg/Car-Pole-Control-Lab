@@ -59,3 +59,34 @@ class EnergySwingUpController {
    private:
     EnergySwingUpControllerParams params_;
 };
+
+struct ControllerSwitchingParams {
+    double capture_angle;
+    double capture_velocity_angle;
+    double capture_force_fraction;
+    double release_angle;
+    double release_velociy_angle;
+};
+
+struct CartPoleControllerParams {
+    StateFeedbackControllerGains stabilizer;
+    EnergySwingUpControllerParams swing_up;
+    ControllerSwitchingParams switching;
+};
+
+class CartPoleController {
+   public:
+    explicit CartPoleController(CartPoleControllerParams params);
+
+    [[nodiscard]] ControlResult compute(const CartPoleState& state,
+                                        double x_ref, double force_limit);
+
+   private:
+    ControllerMode mode_;
+    ControllerSwitchingParams switching_params_;
+    StateFeedbackController stabilizer_;
+    EnergySwingUpController swing_up_;
+
+    void update_mode(const CartPoleState& state, double force_limit,
+                     double force_stab);
+};
