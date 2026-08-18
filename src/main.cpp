@@ -116,10 +116,10 @@ int main() {
                   .k_e = 3.0,
                   .k_p = 1.0},
         .switching{.capture_angle = swing_up_off_threshold,
-                   .capture_velocity_angle = 0.5,
+                   .capture_angular_velocity = 0.5,
                    .capture_force_fraction = 0.4,
                    .release_angle = swing_up_on_threshold,
-                   .release_velociy_angle = 1.0}};
+                   .release_angular_velocity = 1.0}};
     ApplicationState app{.cart_pole = CartPole{cart_pole_params},
                          .ctrl{ctrl_params},
                          .manual_force = 0.0,

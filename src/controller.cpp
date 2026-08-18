@@ -77,7 +77,7 @@ ControlResult CartPoleController::compute(const CartPoleState& state,
             .energy = swing_up_res.energy,
             .energy_target = swing_up_res.energy_target,
             .cart_acc_target = swing_up_res.cart_acc_target};
-};
+}
 
 void CartPoleController::update_mode(const CartPoleState& state,
                                      double force_limit, double force_stab) {
@@ -87,13 +87,13 @@ void CartPoleController::update_mode(const CartPoleState& state,
 
     bool can_capture
         = theta_abs <= switching_params_.capture_angle
-          && theta_dot_abs <= switching_params_.capture_velocity_angle
+          && theta_dot_abs <= switching_params_.capture_angular_velocity
           && force_stab_abs
                  < switching_params_.capture_force_fraction * force_limit;
 
     bool must_release
         = theta_abs > switching_params_.release_angle
-          || theta_dot_abs > switching_params_.release_velociy_angle;
+          || theta_dot_abs > switching_params_.release_angular_velocity;
 
     if (mode_ == ControllerMode::SwingUp && can_capture) {
         mode_ = ControllerMode::Stabilize;

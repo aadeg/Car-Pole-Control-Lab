@@ -62,10 +62,10 @@ class EnergySwingUpController {
 
 struct ControllerSwitchingParams {
     double capture_angle;
-    double capture_velocity_angle;
+    double capture_angular_velocity;
     double capture_force_fraction;
     double release_angle;
-    double release_velociy_angle;
+    double release_angular_velocity;
 };
 
 struct CartPoleControllerParams {
