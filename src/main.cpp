@@ -75,6 +75,8 @@ ControlResult ctrl_compute_force(const ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
+void render_overview_plots(SimState& sim,
+                           const SignalsBuffer& telemetry_buffer);
 void render_cart_pos_plot(SimState& sim, const SignalsBuffer& telemetry_buffer);
 void render_pole_angle_plot(SimState& sim,
                             const SignalsBuffer& telemetry_buffer);
@@ -398,20 +400,31 @@ void render_cart_pole(const CartPoleState& state) {
 
 void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
     if (ImGui::Begin("Plots")) {
-        static constexpr ImPlotSubplotFlags subplot_flags
-            = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
-              | ImPlotSubplotFlags_LinkAllX;
-        if (ImPlot::BeginSubplots("", 3, 1,
-                                  ImVec2{-1, ImGui::GetTextLineHeight() * 40},
-                                  subplot_flags)) {
-            render_cart_pos_plot(sim, telemetry_buffer);
-            render_pole_angle_plot(sim, telemetry_buffer);
-            render_force_plot(sim, telemetry_buffer);
-            ImPlot::EndSubplots();
+        if (ImGui::BeginTabBar("PlotTabs", ImGuiTabBarFlags_None)) {
+            if (ImGui::BeginTabItem("Overview")) {
+                render_overview_plots(sim, telemetry_buffer);
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
         }
     }
 
     ImGui::End();
+}
+
+void render_overview_plots(SimState& sim,
+                           const SignalsBuffer& telemetry_buffer) {
+    static constexpr ImPlotSubplotFlags subplot_flags
+        = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
+          | ImPlotSubplotFlags_LinkAllX;
+    if (ImPlot::BeginSubplots("", 3, 1,
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 40},
+                              subplot_flags)) {
+        render_cart_pos_plot(sim, telemetry_buffer);
+        render_pole_angle_plot(sim, telemetry_buffer);
+        render_force_plot(sim, telemetry_buffer);
+        ImPlot::EndSubplots();
+    }
 }
 
 void render_cart_pos_plot(SimState& sim,
