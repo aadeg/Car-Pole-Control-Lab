@@ -35,7 +35,15 @@ FetchContent_Declare(
     GIT_TAG v3.4.0
 )
 
-FetchContent_MakeAvailable(imgui implot Catch2 tomlplusplus)
+FetchContent_Declare(
+    tl_expected
+    GIT_REPOSITORY https://github.com/TartanLlama/expected.git
+    GIT_TAG v1.3.1
+)
+
+set(EXPECTED_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(EXPECTED_BUILD_PACKAGE OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(imgui implot Catch2 tomlplusplus tl_expected)
 
 find_package(glfw3 REQUIRED)
 find_package(OpenGL REQUIRED)
@@ -87,6 +95,7 @@ target_link_libraries(pendulum_app PRIVATE
     implot_backend
     Eigen3::Eigen
     tomlplusplus::tomlplusplus
+    tl::expected
 )
 
 set_target_properties(pendulum_app PROPERTIES
