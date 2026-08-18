@@ -29,7 +29,13 @@ FetchContent_Declare(
     GIT_TAG v3.8.1
 )
 
-FetchContent_MakeAvailable(imgui implot Catch2)
+FetchContent_Declare(
+    tomlplusplus
+    GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+    GIT_TAG v3.4.0
+)
+
+FetchContent_MakeAvailable(imgui implot Catch2 tomlplusplus)
 
 find_package(glfw3 REQUIRED)
 find_package(OpenGL REQUIRED)
@@ -80,6 +86,7 @@ target_link_libraries(pendulum_app PRIVATE
     imgui_backend
     implot_backend
     Eigen3::Eigen
+    tomlplusplus::tomlplusplus
 )
 
 set_target_properties(pendulum_app PROPERTIES
