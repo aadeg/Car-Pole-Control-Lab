@@ -21,8 +21,8 @@ EnergySwingUpController::EnergySwingUpController(
     EnergySwingUpControllerParams params)
     : params_{params} {}
 
-double EnergySwingUpController::compute_force(const CartPoleState& state,
-                                              double x_ref) const {
+EnergySwingUpControllerResult EnergySwingUpController::compute(
+    const CartPoleState& state, double x_ref) const {
     const double& l = params_.pole_length;
     const double& m = params_.pole_mass;
     const double& M = params_.cart_mass;
@@ -48,5 +48,8 @@ double EnergySwingUpController::compute_force(const CartPoleState& state,
     double force = (M + m * sth * sth) * u_E + theta_dot2 * m * l * sth
                    + state.x_dot * b - g * m * std::sin(2 * state.theta) / 2.0;
 
-    return force;
+    return {.force = force,
+            .energy = E,
+            .energy_target = E_d,
+            .cart_acc_target = u_E};
 }

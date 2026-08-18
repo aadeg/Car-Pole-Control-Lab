@@ -29,11 +29,19 @@ struct EnergySwingUpControllerParams {
     double k_p{};
 };
 
+struct EnergySwingUpControllerResult {
+    double force{};
+    double energy{};
+    double energy_target{};
+    double cart_acc_target{};
+};
+
 class EnergySwingUpController {
    public:
     explicit EnergySwingUpController(EnergySwingUpControllerParams params);
 
-    double compute_force(const CartPoleState& state, double x_ref) const;
+    [[nodiscard]] EnergySwingUpControllerResult compute(
+        const CartPoleState& state, double x_ref) const;
 
    private:
     EnergySwingUpControllerParams params_;

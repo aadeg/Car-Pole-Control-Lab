@@ -270,7 +270,9 @@ double ctrl_compute_force(const ApplicationState& app) {
     if (mode == 1) {
         return app.ctrl.compute_force(state, app.x_ref);
     } else if (mode == 0) {
-        return app.ctrl_swing_up.compute_force(state, app.x_ref);
+        const EnergySwingUpControllerResult res
+            = app.ctrl_swing_up.compute(state, app.x_ref);
+        return res.force;
     }
     return 0.0;
 }
