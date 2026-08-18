@@ -283,19 +283,18 @@ ControlResult ctrl_compute_force(const ApplicationState& app) {
         mode = ControllerMode::SwingUp;
     }
 
-    if (mode == ControllerMode::Stabilize) {
-        double force = app.ctrl.compute_force(state, app.x_ref);
-        return {.mode = mode, .force = force};
-    } else if (mode == ControllerMode::SwingUp) {
-        const EnergySwingUpControllerResult res
-            = app.ctrl_swing_up.compute(state, app.x_ref);
-        return {.mode = mode,
-                .force = res.force,
-                .energy = res.energy,
-                .energy_target = res.energy_target,
-                .cart_acc_target = res.cart_acc_target};
-    }
-    return {.mode = ControllerMode::Stabilize, .force = 0.0};
+    const EnergySwingUpControllerResult swing_up_res
+        = app.ctrl_swing_up.compute(state, app.x_ref);
+    const double force_stab = app.ctrl.compute_force(state, app.x_ref);
+    const double force
+        = (mode == ControllerMode::Stabilize) ? force_stab : swing_up_res.force;
+
+    const ControlResult res = {.mode = mode,
+                               .force = force,
+                               .energy = swing_up_res.energy,
+                               .energy_target = swing_up_res.energy_target,
+                               .cart_acc_target = swing_up_res.cart_acc_target};
+    return res;
 }
 
 void render_controls(ApplicationState& app, SimState& sim) {
@@ -584,11 +583,10 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .force_applied = static_cast<float>(app.force_applied),
          .force_limit_min = static_cast<float>(-app.force_limit),
          .force_limit_max = static_cast<float>(app.force_limit),
-         .energy = static_cast<float>(app.ctrl_result.energy.value_or(0.0)),
-         .energy_target
-         = static_cast<float>(app.ctrl_result.energy_target.value_or(0.0)),
+         .energy = static_cast<float>(app.ctrl_result.energy),
+         .energy_target = static_cast<float>(app.ctrl_result.energy_target),
          .cart_acc_target
-         = static_cast<float>(app.ctrl_result.cart_acc_target.value_or(0.0))});
+         = static_cast<float>(app.ctrl_result.cart_acc_target)});
 }
 
 int telemetry_buffer_size() {

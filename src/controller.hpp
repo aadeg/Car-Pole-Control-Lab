@@ -1,7 +1,5 @@
 #pragma once
 
-#include <optional>
-
 #include "cart_pole.hpp"
 
 enum class ControllerMode {
@@ -12,9 +10,9 @@ enum class ControllerMode {
 struct ControlResult {
     ControllerMode mode{};
     double force{0.0};
-    std::optional<double> energy{std::nullopt};
-    std::optional<double> energy_target{std::nullopt};
-    std::optional<double> cart_acc_target{std::nullopt};
+    double energy{};
+    double energy_target{};
+    double cart_acc_target{};
 };
 
 struct StateFeedbackControllerGains {
