@@ -251,11 +251,15 @@ bool sim_step(
         while (sim.accumulator >= sim_dt) {
             sim.time += sim_dt;
 
-            app.force_command = app.manual_force;
-            if (app.enable_ctrl) {
-                app.ctrl_result = app.ctrl.compute(app.cart_pole.state(),
-                                                   app.x_ref, app.force_limit);
-                app.force_command = app.ctrl_result.force;
+            app.ctrl_result = app.ctrl.compute(app.cart_pole.state(), app.x_ref,
+                                               app.force_limit);
+            app.force_command = app.ctrl_result.force;
+
+            if (!app.enable_ctrl) {
+                // the force_command override in manual mode is done
+                // after the controller execution to ensure that the
+                // signals displayed in the telemetry are updated
+                app.force_command = app.manual_force;
             }
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
