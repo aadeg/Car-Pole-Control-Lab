@@ -1,10 +1,35 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <iostream>
+#include <numbers>
 
 #include "cart_pole.hpp"
 #include "catch2/catch_approx.hpp"
 #include "controller.hpp"
+
+namespace {
+
+CartPoleController make_cart_pole_controller() {
+    return CartPoleController{
+        {.stabilizer{.x = 2.0,
+                     .x_dot = 0.0,
+                     .theta = 0.0,
+                     .theta_dot = 0.0},
+         .swing_up{.cart_mass = 1.0,
+                   .pole_mass = 0.1,
+                   .pole_length = 0.5,
+                   .gravity = 9.81,
+                   .cart_damping = 0.0,
+                   .k_e = 1.0,
+                   .k_p = 0.5},
+         .switching{.capture_angle = 0.2,
+                    .capture_angular_velocity = 0.5,
+                    .capture_force_fraction = 0.5,
+                    .release_angle = 0.4,
+                    .release_angular_velocity = 1.0}}};
+}
+
+}  // namespace
 
 TEST_CASE("basic sanity check") { REQUIRE(1 + 1 == 2); }
 
@@ -94,4 +119,123 @@ TEST_CASE("controller force when state is equals to reference",
 
     double force = ctrl.compute_force(state, x_ref);
     REQUIRE(force == Catch::Approx(0.0));
+}
+
+TEST_CASE("cart pole controller starts in swing-up mode",
+          "[cart_pole_controller]") {
+    auto ctrl = make_cart_pole_controller();
+
+    REQUIRE(ctrl.get_mode() == ControllerMode::SwingUp);
+}
+
+TEST_CASE("cart pole controller captures only inside the capture region",
+          "[cart_pole_controller]") {
+    constexpr double force_limit = 10.0;
+    constexpr double x_ref = 0.0;
+
+    SECTION("captures when all guards are satisfied") {
+        auto ctrl = make_cart_pole_controller();
+        const CartPoleState state{
+            .x = 0.5, .x_dot = 0.0, .theta = 0.1, .theta_dot = 0.2};
+
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::Stabilize);
+        REQUIRE(ctrl.get_mode() == ControllerMode::Stabilize);
+        REQUIRE(result.force == Catch::Approx(-1.0));
+    }
+
+    SECTION("does not capture when the angle is too large") {
+        auto ctrl = make_cart_pole_controller();
+        const CartPoleState state{
+            .x = 0.0, .x_dot = 0.0, .theta = 0.21, .theta_dot = 0.0};
+
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::SwingUp);
+    }
+
+    SECTION("does not capture when angular velocity is too large") {
+        auto ctrl = make_cart_pole_controller();
+        const CartPoleState state{
+            .x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.51};
+
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::SwingUp);
+    }
+
+    SECTION("does not capture without sufficient actuator margin") {
+        auto ctrl = make_cart_pole_controller();
+        const CartPoleState state{
+            .x = 3.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0};
+
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::SwingUp);
+    }
+
+    SECTION("uses the wrapped pole angle for the capture guard") {
+        auto ctrl = make_cart_pole_controller();
+        const CartPoleState state{.x = 0.0,
+                                  .x_dot = 0.0,
+                                  .theta = 2.0 * std::numbers::pi + 0.1,
+                                  .theta_dot = 0.0};
+
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::Stabilize);
+    }
+}
+
+TEST_CASE("cart pole controller applies hysteresis before releasing",
+          "[cart_pole_controller]") {
+    constexpr double force_limit = 10.0;
+    constexpr double x_ref = 0.0;
+
+    SECTION("stays in stabilize mode between capture and release bounds") {
+        auto ctrl = make_cart_pole_controller();
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
+                == ControllerMode::Stabilize);
+
+        const CartPoleState state{
+            .x = 0.0, .x_dot = 0.0, .theta = 0.3, .theta_dot = 0.75};
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::Stabilize);
+    }
+
+    SECTION("releases when the pole angle exceeds the release bound") {
+        auto ctrl = make_cart_pole_controller();
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
+                == ControllerMode::Stabilize);
+
+        const CartPoleState state{
+            .x = 0.0, .x_dot = 0.0, .theta = 0.41, .theta_dot = 0.0};
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::SwingUp);
+    }
+
+    SECTION("releases when angular velocity exceeds the release bound") {
+        auto ctrl = make_cart_pole_controller();
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
+                == ControllerMode::Stabilize);
+
+        const CartPoleState state{
+            .x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 1.01};
+        const auto result = ctrl.compute(state, x_ref, force_limit);
+
+        REQUIRE(result.mode == ControllerMode::SwingUp);
+    }
+}
+
+TEST_CASE("cart pole controller reset restores swing-up mode",
+          "[cart_pole_controller]") {
+    auto ctrl = make_cart_pole_controller();
+    REQUIRE(ctrl.compute({}, 0.0, 10.0).mode == ControllerMode::Stabilize);
+
+    ctrl.reset();
+
+    REQUIRE(ctrl.get_mode() == ControllerMode::SwingUp);
 }
