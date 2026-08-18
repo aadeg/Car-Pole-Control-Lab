@@ -1,10 +1,5 @@
-#include <cmath>
-#include <cstdlib>
-#include <utility>
-
-#include "controller.hpp"
-#include "utils.hpp"
 #define GL_SILENCE_DEPRECATION
+
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -14,17 +9,23 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <iomanip>
 #include <iostream>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 
 #include "cart_pole.hpp"
+#include "controller.hpp"
 #include "signals_buffer.hpp"
+#include "utils.hpp"
 
 static constexpr double sim_dt = 1e-3;
 static constexpr double telemetry_dt = 1e-2;
@@ -88,6 +89,7 @@ void render_swing_up_plots(SimState& sim,
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
 int telemetry_buffer_size();
+std::string_view controller_mode_to_str(ControllerMode mode);
 
 int main() {
     GLFWwindow* window = setup_glfw();
@@ -314,10 +316,18 @@ void render_controls(ApplicationState& app, SimState& sim) {
         ImGui::Separator();
 
         const auto& state = app.cart_pole.state();
+        ImGui::Text("state");
         ImGui::Text("x       %8.3f m", state.x);
         ImGui::Text("x_dot   %8.3f m/s", state.x_dot);
         ImGui::Text("th      %8.3f rad", state.theta);
         ImGui::Text("th_dot  %8.3f rad/s", state.theta_dot);
+
+        ImGui::Separator();
+        ImGui::Text("controller");
+        ImGui::Text(
+            "mode       %-s",
+            std::string(controller_mode_to_str(app.ctrl.get_mode())).c_str());
+        ImGui::Text("force   %8.3f N", app.force_applied);
 
         ImGui::Separator();
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
@@ -570,4 +580,14 @@ int telemetry_buffer_size() {
     int buffer_size
         = static_cast<int>(std::ceil(telemetry_history_sec / telemetry_dt));
     return buffer_size;
+}
+
+std::string_view controller_mode_to_str(ControllerMode mode) {
+    switch (mode) {
+        case ControllerMode::Stabilize:
+            return {"Stabilize"};
+        case ControllerMode::SwingUp:
+            return {"SwingUp"};
+    }
+    return {"Unknown"};
 }

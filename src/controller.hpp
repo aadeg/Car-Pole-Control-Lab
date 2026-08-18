@@ -81,6 +81,8 @@ class CartPoleController {
     [[nodiscard]] ControlResult compute(const CartPoleState& state,
                                         double x_ref, double force_limit);
 
+    [[nodiscard]] ControllerMode get_mode() const;
+
    private:
     ControllerMode mode_;
     ControllerSwitchingParams switching_params_;
