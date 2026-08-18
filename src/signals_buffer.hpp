@@ -15,6 +15,9 @@ class SignalsBuffer {
         float force_applied;
         float force_limit_min;
         float force_limit_max;
+        float energy;
+        float energy_target;
+        float cart_acc_target;
     };
 
    private:

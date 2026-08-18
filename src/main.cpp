@@ -485,7 +485,12 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .force_command = static_cast<float>(app.force_command),
          .force_applied = static_cast<float>(app.force_applied),
          .force_limit_min = static_cast<float>(-app.force_limit),
-         .force_limit_max = static_cast<float>(app.force_limit)});
+         .force_limit_max = static_cast<float>(app.force_limit),
+         .energy = static_cast<float>(app.ctrl_result.energy.value_or(0.0)),
+         .energy_target
+         = static_cast<float>(app.ctrl_result.energy_target.value_or(0.0)),
+         .cart_acc_target
+         = static_cast<float>(app.ctrl_result.cart_acc_target.value_or(0.0))});
 }
 
 int telemetry_buffer_size() {
