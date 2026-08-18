@@ -19,7 +19,6 @@
 #include <numbers>
 #include <optional>
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 #include "cart_pole.hpp"
@@ -89,7 +88,7 @@ void render_swing_up_plots(SimState& sim,
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
 int telemetry_buffer_size();
-std::string_view controller_mode_to_str(ControllerMode mode);
+const char* controller_mode_to_str(ControllerMode mode);
 
 int main() {
     GLFWwindow* window = setup_glfw();
@@ -582,12 +581,12 @@ int telemetry_buffer_size() {
     return buffer_size;
 }
 
-std::string_view controller_mode_to_str(ControllerMode mode) {
+const char* controller_mode_to_str(ControllerMode mode) {
     switch (mode) {
         case ControllerMode::Stabilize:
-            return {"Stabilize"};
+            return "Stabilize";
         case ControllerMode::SwingUp:
-            return {"SwingUp"};
+            return "SwingUp";
     }
-    return {"Unknown"};
+    return "Unknown";
 }
