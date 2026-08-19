@@ -18,6 +18,8 @@ class SignalsBuffer {
         float energy;
         float energy_target;
         float cart_acc_target;
+        float x_meas;
+        float theta_meas;
     };
 
    private:
