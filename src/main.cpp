@@ -72,16 +72,19 @@ bool sim_step(
 void reset_state(ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
-void render_plots(SimState& sim, const TelemetryState& telemetry);
-void render_overview_plots(SimState& sim, const TelemetryState& telemetry);
-void render_cart_pos_plot(SimState& sim, const TelemetryState& telemetry);
-void render_pole_angle_plot(SimState& sim, const TelemetryState& telemetry);
-void render_force_plot(SimState& sim, const TelemetryState& telemetry);
+void render_plots(const SimState& sim, const TelemetryState& telemetry);
+void render_overview_plots(const SimState& sim,
+                           const TelemetryState& telemetry);
+void render_cart_pos_plot(const SimState& sim, const TelemetryState& telemetry);
+void render_pole_angle_plot(const SimState& sim,
+                            const TelemetryState& telemetry);
+void render_force_plot(const SimState& sim, const TelemetryState& telemetry);
 
-void render_energy_plot(SimState& sim, const TelemetryState& telemetry);
-void render_cart_acc_target_plot(SimState& sim,
+void render_energy_plot(const SimState& sim, const TelemetryState& telemetry);
+void render_cart_acc_target_plot(const SimState& sim,
                                  const TelemetryState& telemetry);
-void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry);
+void render_swing_up_plots(const SimState& sim,
+                           const TelemetryState& telemetry);
 void render_position_meas_plot(const SimState& sim,
                                const TelemetryState& telemetry);
 void render_angle_meas_plot(const SimState& sim,
@@ -392,7 +395,7 @@ void render_cart_pole(const CartPoleState& state) {
     ImGui::End();
 }
 
-void render_plots(SimState& sim, const TelemetryState& telemetry) {
+void render_plots(const SimState& sim, const TelemetryState& telemetry) {
     if (ImGui::Begin("Plots")) {
         if (ImGui::BeginTabBar("PlotTabs", ImGuiTabBarFlags_None)) {
             if (ImGui::BeginTabItem("Overview")) {
@@ -417,7 +420,8 @@ void render_plots(SimState& sim, const TelemetryState& telemetry) {
     ImGui::End();
 }
 
-void render_overview_plots(SimState& sim, const TelemetryState& telemetry) {
+void render_overview_plots(const SimState& sim,
+                           const TelemetryState& telemetry) {
     static constexpr ImPlotSubplotFlags subplot_flags
         = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
           | ImPlotSubplotFlags_LinkAllX;
@@ -431,7 +435,8 @@ void render_overview_plots(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
-void render_cart_pos_plot(SimState& sim, const TelemetryState& telemetry) {
+void render_cart_pos_plot(const SimState& sim,
+                          const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
@@ -452,7 +457,8 @@ void render_cart_pos_plot(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
-void render_pole_angle_plot(SimState& sim, const TelemetryState& telemetry) {
+void render_pole_angle_plot(const SimState& sim,
+                            const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
@@ -470,7 +476,7 @@ void render_pole_angle_plot(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
-void render_force_plot(SimState& sim, const TelemetryState& telemetry) {
+void render_force_plot(const SimState& sim, const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
@@ -507,7 +513,7 @@ void render_force_plot(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
-void render_energy_plot(SimState& sim, const TelemetryState& telemetry) {
+void render_energy_plot(const SimState& sim, const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Energy")) {
@@ -528,7 +534,7 @@ void render_energy_plot(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
-void render_cart_acc_target_plot(SimState& sim,
+void render_cart_acc_target_plot(const SimState& sim,
                                  const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
@@ -546,7 +552,8 @@ void render_cart_acc_target_plot(SimState& sim,
         ImPlot::EndPlot();
     }
 }
-void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry) {
+void render_swing_up_plots(const SimState& sim,
+                           const TelemetryState& telemetry) {
     static constexpr ImPlotSubplotFlags subplot_flags
         = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
           | ImPlotSubplotFlags_LinkAllX;
