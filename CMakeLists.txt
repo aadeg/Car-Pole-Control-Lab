@@ -109,7 +109,9 @@ set_target_properties(pendulum_app PROPERTIES
 
 add_executable(pendulum_tests
     tests/basic_test.cpp
+    tests/config_test.cpp
     src/cart_pole.cpp
+    src/config.cpp
     src/controller.cpp
     src/utils.cpp
 )
@@ -121,6 +123,12 @@ target_include_directories(pendulum_tests PRIVATE
 target_link_libraries(pendulum_tests PRIVATE
     Catch2::Catch2WithMain
     Eigen3::Eigen
+    tomlplusplus::tomlplusplus
+    tl::expected
+)
+
+target_compile_definitions(pendulum_tests PRIVATE
+    TOML_EXCEPTIONS=0
 )
 
 include(CTest)
