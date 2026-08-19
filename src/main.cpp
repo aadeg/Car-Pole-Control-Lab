@@ -82,6 +82,13 @@ void render_energy_plot(SimState& sim, const TelemetryState& telemetry);
 void render_cart_acc_target_plot(SimState& sim,
                                  const TelemetryState& telemetry);
 void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry);
+void render_position_meas_plot(const SimState& sim,
+                               const TelemetryState& telemetry);
+void render_angle_meas_plot(const SimState& sim,
+                            const TelemetryState& telemetry);
+void render_measurement_plots(const SimState& sim,
+                              const TelemetryState& telemetry);
+
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
 int telemetry_buffer_size(const TelemetryConfig& config);
@@ -398,6 +405,11 @@ void render_plots(SimState& sim, const TelemetryState& telemetry) {
                 ImGui::EndTabItem();
             }
 
+            if (ImGui::BeginTabItem("Measurement")) {
+                render_measurement_plots(sim, telemetry);
+                ImGui::EndTabItem();
+            }
+
             ImGui::EndTabBar();
         }
     }
@@ -548,6 +560,64 @@ void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry) {
     }
 }
 
+void render_position_meas_plot(const SimState& sim,
+                               const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
+    if (ImPlot::BeginPlot("Cart Position")) {
+        ImPlot::SetupAxes(nullptr, "[m]");
+        ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                ImGuiCond_Always);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+        ImPlotSpec spec;
+        spec.Offset = telemetry.buffer.get_offset();
+        spec.Stride = sizeof(SignalsBuffer::Signals);
+        ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].x,
+                         telemetry.buffer.size(), spec);
+        ImPlot::PlotLine("meas", &telemetry_data[0].t,
+                         &telemetry_data[0].x_meas, telemetry.buffer.size(),
+                         spec);
+        ImPlot::EndPlot();
+    }
+}
+
+void render_angle_meas_plot(const SimState& sim,
+                            const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
+    if (ImPlot::BeginPlot("Pole Angle")) {
+        ImPlot::SetupAxes(nullptr, "[rad]");
+        ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                ImGuiCond_Always);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+        ImPlotSpec spec;
+        spec.Offset = telemetry.buffer.get_offset();
+        spec.Stride = sizeof(SignalsBuffer::Signals);
+        ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].theta,
+                         telemetry.buffer.size(), spec);
+        ImPlot::PlotLine("meas", &telemetry_data[0].t,
+                         &telemetry_data[0].theta_meas, telemetry.buffer.size(),
+                         spec);
+        ImPlot::EndPlot();
+    }
+}
+
+void render_measurement_plots(const SimState& sim,
+                              const TelemetryState& telemetry) {
+    static constexpr ImPlotSubplotFlags subplot_flags
+        = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
+          | ImPlotSubplotFlags_LinkAllX;
+    if (ImPlot::BeginSubplots("", 2, 1,
+                              ImVec2{-1, ImGui::GetTextLineHeight() * 40},
+                              subplot_flags)) {
+        render_position_meas_plot(sim, telemetry);
+
+        render_angle_meas_plot(sim, telemetry);
+
+        ImPlot::EndSubplots();
+    }
+}
+
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim) {
     telemetry_buffer.add_result(
@@ -563,8 +633,9 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .force_limit_max = static_cast<float>(app.force_limit),
          .energy = static_cast<float>(app.ctrl_result.energy),
          .energy_target = static_cast<float>(app.ctrl_result.energy_target),
-         .cart_acc_target
-         = static_cast<float>(app.ctrl_result.cart_acc_target)});
+         .cart_acc_target = static_cast<float>(app.ctrl_result.cart_acc_target),
+         .x_meas = static_cast<float>(app.measurement.x),
+         .theta_meas = static_cast<float>(wrap_to_pi(app.measurement.theta))});
 }
 
 int telemetry_buffer_size(const TelemetryConfig& config) {
