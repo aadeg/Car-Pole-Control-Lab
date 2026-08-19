@@ -119,9 +119,9 @@ class ConfigValidator {
     }
 
     template <class T>
-    void ensure_greater_equal(T lhs, T rhs, std::string_view path,
-                              std::string_view reason) {
-        ensure([&lhs, &rhs]() { return lhs >= rhs; }, path, reason);
+    void ensure_greater(T lhs, T rhs, std::string_view path,
+                        std::string_view reason) {
+        ensure([&lhs, &rhs]() { return lhs > rhs; }, path, reason);
     }
 
     template <class T>
@@ -131,12 +131,11 @@ class ConfigValidator {
                path, reason);
     }
 
-    [[nodiscard]] tl::expected<AppConfig, ConfigError> finish(
-        AppConfig config) const {
+    [[nodiscard]] tl::expected<void, ConfigError> finish() const {
         if (error_) {
             return tl::unexpected(*error_);
         }
-        return config;
+        return {};
     }
 
    private:

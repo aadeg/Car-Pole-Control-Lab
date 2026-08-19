@@ -91,17 +91,18 @@ void validate_telemetry_config(const AppConfig& config,
                                ConfigValidator& validator) {
     validator.ensure_positive(config.telemetry.dt, "telemetry.dt",
                               "telemetry step must be positive");
-    validator.ensure_greater_equal(
+    validator.ensure_greater(
         config.telemetry.dt, config.simulation.dt, "telemetry.dt",
-        "telemetry step must be greater or equal to simulation step");
+        "telemetry step must be greater to simulation step");
     validator.ensure_positive(config.telemetry.history, "telemetry.history",
                               "telemetry history must be positive");
-    validator.ensure_greater_equal(
+    validator.ensure_greater(
         config.telemetry.history, config.telemetry.dt, "telemetry.history",
-        "telemetry history must be greater or equal to telemetry step");
+        "telemetry history must be greater to telemetry step");
 }
 
-void validate_plant_config(AppConfig& config, ConfigValidator& validator) {
+void validate_plant_config(const AppConfig& config,
+                           ConfigValidator& validator) {
     validator.ensure_non_negative(config.plant_params.cart_damping,
                                   "plant.cart_damping",
                                   "cart damping must be non negative");
@@ -116,7 +117,8 @@ void validate_plant_config(AppConfig& config, ConfigValidator& validator) {
                               "gravity must be positive");
 }
 
-void validate_controller_config(AppConfig& config, ConfigValidator& validator) {
+void validate_controller_config(const AppConfig& config,
+                                ConfigValidator& validator) {
     // swing up
     validator.ensure_non_negative(config.controller.swing_up.cart_damping,
                                   "controller.swing_up.cart_damping",
@@ -159,20 +161,19 @@ void validate_controller_config(AppConfig& config, ConfigValidator& validator) {
         config.controller.switching.release_angular_velocity,
         "controller.switching.release_angle_velocity",
         "release angular velocity must be positive");
-    validator.ensure_greater_equal(
-        config.controller.switching.release_angle,
-        config.controller.switching.capture_angle,
-        "controller.switching.release_angle_deg",
-        "release angle must be greater or equal to capture angle");
-    validator.ensure_greater_equal(
+    validator.ensure_greater(config.controller.switching.release_angle,
+                             config.controller.switching.capture_angle,
+                             "controller.switching.release_angle_deg",
+                             "release angle must be greater to capture angle");
+    validator.ensure_greater(
         config.controller.switching.release_angular_velocity,
         config.controller.switching.capture_angular_velocity,
         "controller.switching.release_angular_velocity",
-        "release angular velocity must be greater or equal to capture angular "
+        "release angular velocity must be greater to capture angular "
         "velocity");
 }
 
-tl::expected<AppConfig, ConfigError> validate_config(AppConfig config) {
+tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     ConfigValidator validator;
 
     // simulation
@@ -193,7 +194,7 @@ tl::expected<AppConfig, ConfigError> validate_config(AppConfig config) {
                               "actuator.force_limit",
                               "force limit must be positive");
 
-    return validator.finish(config);
+    return validator.finish();
 }
 
 }  // namespace
@@ -205,7 +206,16 @@ tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
         return tl::unexpected(toml_parse_error_to_config_error(result.error()));
     }
 
-    return decode_config(result.table()).and_then(validate_config);
+    const auto config = decode_config(result.table());
+    if (!config) {
+        return tl::unexpected(config.error());
+    }
+
+    if (auto validation = validate_config(*config); !validation) {
+        return tl::unexpected(validation.error());
+    }
+
+    return *config;
 }
 
 std::ostream& operator<<(std::ostream& out, const ConfigError& err) {
