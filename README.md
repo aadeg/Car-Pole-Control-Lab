@@ -9,15 +9,19 @@ generic physics or control framework.
 ## Features
 
 - Nonlinear cart-pole model with a point-mass pendulum
-- Fixed-step real-time simulation (`1 ms`)
+- Configurable fixed-step real-time simulation (`1 ms` by default)
 - Dear ImGui / GLFW / OpenGL visualisation
 - Manual force input, play/pause, reset, and disturbances
-- State and force plots using ImPlot
-- LQR state-feedback controller for upright stabilisation and cart-position
-  tracking
+- State, force, energy, and swing-up acceleration plots using ImPlot
+- Energy-based swing-up controller
+- LQR state-feedback controller for upright stabilisation and cart-position tracking
+- Hybrid controller with hysteresis-based switching between swing-up and
+  stabilisation
 - Adjustable cart-position reference and actuator-force limit
 - Separate display of commanded and applied force
-- Catch2 tests for model and controller sanity checks
+- TOML configuration for simulation, telemetry, plant, controller, and actuator
+  parameters
+- Catch2 tests for the model, controllers, configuration parser, and validator
 - Jupyter notebook for symbolic derivation, linearisation, controllability, and
   controller design
 
@@ -44,17 +48,24 @@ x = \dot{x} = \theta = \dot{\theta} = 0.
 The V1 model contains cart mass `M`, pole point mass `m`, pivot-to-mass distance
 `l`, gravity `g`, viscous cart damping `b`, and the external cart force `F`.
 
-## Controller
+## Controllers
 
-The runtime controller is a local state-feedback stabiliser around the upright
-equilibrium. Its gains are currently designed with Linear Quadratic Regulation
-(LQR):
+The runtime controller combines two control laws. Away from the upright
+equilibrium, an energy-based controller pumps energy into the pendulum while
+regulating the cart position. Near the upright equilibrium, an LQR
+state-feedback controller stabilises the pole and tracks the cart-position
+reference:
 
 \[
 F_{command} = -K (X - X_{reference}),
 \qquad
 X_{reference} = [x_{reference}, 0, 0, 0]^T.
 \]
+
+The hybrid controller switches to LQR only when the pole angle and angular
+velocity are inside the capture region and the requested stabilising force has
+sufficient actuator margin. Separate capture and release thresholds introduce
+hysteresis and prevent rapid switching between the two modes.
 
 The actuator limit is applied outside the controller:
 
@@ -65,10 +76,35 @@ F_{applied} = clamp(F_{command}, -F_{max}, F_{max}).
 This distinction is shown in the UI because saturation changes the closed-loop
 behaviour and limits the region in which the linear controller is reliable.
 
-The notebook also includes a pole-placement design. Both methods produce the
-same runtime control-law structure; only the gain vector `K` changes. The C++
-controller therefore remains independent of the method used to design its
-gains.
+The notebook also includes a pole-placement design and the derivation of the
+energy-based swing-up law. Pole placement and LQR produce the same stabilising
+control-law structure; only the gain vector `K` changes.
+
+## Configuration
+
+Runtime parameters are stored in `config/default.toml`. The configuration
+contains:
+
+- simulation step;
+- telemetry sampling step and history length;
+- nonlinear plant parameters;
+- LQR gains;
+- nominal model and gains used by the swing-up controller;
+- hybrid-controller capture and release thresholds;
+- actuator-force limit.
+
+Plant parameters and the nominal parameters used by the swing-up controller are
+intentionally separate. This makes it possible to introduce a model mismatch
+and study controller robustness without changing the implementation.
+
+Angles in the configuration file are expressed in degrees when the key has the
+`_deg` suffix. They are converted to radians while loading the configuration.
+All other physical quantities use SI units.
+
+The application validates required values, TOML types, physical constraints,
+telemetry timing, and switching hysteresis before initialising the graphical
+interface. Invalid configurations are reported on standard error and prevent
+the application from starting.
 
 ## Requirements
 
@@ -79,7 +115,8 @@ gains.
 - Eigen3
 - Ninja (recommended)
 
-The CMake configuration fetches Dear ImGui, ImPlot, and Catch2 automatically.
+The CMake configuration fetches Dear ImGui, ImPlot, Catch2, toml++, and
+tl::expected automatically.
 
 ## Build and run
 
@@ -95,6 +132,9 @@ Run the application:
 ```sh
 ./build/pendulum_app
 ```
+
+Run this command from the repository root because the application currently
+loads `config/default.toml` using a relative path.
 
 Run the tests:
 
@@ -112,7 +152,8 @@ ctest --test-dir build --output-on-failure
 4. inspect open-loop eigenvalues and controllability;
 5. design state-feedback gains with pole placement and LQR;
 6. simulate the linear and nonlinear closed-loop systems;
-7. study the effect of different actuator-force limits.
+7. study the effect of different actuator-force limits;
+8. derive the partial feedback linearisation and energy-based swing-up law.
 
 The Python environment is managed with `uv`:
 
@@ -129,13 +170,18 @@ runtime simulator and controller implementation.
 ```text
 src/
   cart_pole.*        Nonlinear model and numerical integration
-  controller.*       State-feedback control law
+  config.*           TOML parsing, decoding, and validation
+  controller.*       Swing-up, LQR, and hybrid switching controllers
   signals_buffer.*   Plot telemetry ring buffer
   utils.*            Shared numerical utilities, including angle wrapping
   main.cpp           Application, UI, simulation loop, and actuator limit
 
+config/
+  default.toml       Default runtime configuration
+
 tests/
   basic_test.cpp     Model and controller tests
+  config_test.cpp    Configuration parser and validator tests
 
 notebooks/
   cart_pole_analysis.ipynb
