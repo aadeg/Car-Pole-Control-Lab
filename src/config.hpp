@@ -68,7 +68,7 @@ class ConfigReader {
 
         const auto value = node.value<T>();
         if (!value) {
-            error_ = ConfigError{.category = ConfigErrorType::InvalidValue,
+            error_ = ConfigError{.category = ConfigErrorType::InvalidType,
                                  .path = std::string{path},
                                  .reason = "value has an invalid type"};
             return T{};
