@@ -90,6 +90,12 @@ class ConfigValidator {
     }
 
     template <class T>
+    void ensure_greater_equal(T lhs, T rhs, std::string_view path,
+                              std::string_view reason) {
+        ensure([&lhs, &rhs]() { return lhs >= rhs; }, path, reason);
+    }
+
+    template <class T>
     void ensure_between_equal(T value, T min, T max, std::string_view path,
                               std::string_view reason) {
         ensure([&value, &min, &max]() { return value >= min && value <= max; },
@@ -188,14 +194,14 @@ void validate_telemetry_config(const AppConfig& config,
                                ConfigValidator& validator) {
     validator.ensure_positive(config.telemetry.dt, "telemetry.dt",
                               "telemetry step must be positive");
-    validator.ensure_greater(
+    validator.ensure_greater_equal(
         config.telemetry.dt, config.simulation.dt, "telemetry.dt",
-        "telemetry step must be greater to simulation step");
+        "telemetry step must be greater or equal to simulation step");
     validator.ensure_positive(config.telemetry.history, "telemetry.history",
                               "telemetry history must be positive");
-    validator.ensure_greater(
+    validator.ensure_greater_equal(
         config.telemetry.history, config.telemetry.dt, "telemetry.history",
-        "telemetry history must be greater to telemetry step");
+        "telemetry history must be greater or equal to telemetry step");
 }
 
 void validate_plant_config(const AppConfig& config,
