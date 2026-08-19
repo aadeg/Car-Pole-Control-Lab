@@ -45,6 +45,8 @@ struct TelemetryState {
 
 struct ApplicationState {
     CartPole cart_pole;
+    CartPoleSensor sensor;
+    CartPoleMeasurement measurement;
     CartPoleController ctrl;
     ControlResult ctrl_result;
     double force_command{0.0};
@@ -100,8 +102,11 @@ int main() {
     setup_imgui(window);
 
     // Application state
+    CartPoleSensorParams sensor_params{
+        .position_noise_std = 2e-3, .angle_noise_std = 2e-3, .random_seed = 78};
     ApplicationState app{
         .cart_pole = CartPole{config->plant_params},
+        .sensor{sensor_params},
         .ctrl{config->controller},
         .force_limit = static_cast<float>(config->actuator.force_limit),
         .manual_force = 0.0,
@@ -249,6 +254,7 @@ bool sim_step(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
             app.cart_pole.step(app.force_applied, sim.sim_dt);
+            app.measurement = app.sensor.measure(app.cart_pole.state());
             sim.accumulator -= sim.sim_dt;
 
             if (callback.has_value()) {

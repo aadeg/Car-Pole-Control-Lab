@@ -37,3 +37,15 @@ void CartPole::step(double force, double dt) {
 [[nodiscard]] const CartPoleParams& CartPole::params() const noexcept {
     return params_;
 }
+
+CartPoleSensor::CartPoleSensor(CartPoleSensorParams params)
+    : params_{params},
+      rand_gen_{params.random_seed},
+      position_noise_dist_(0.0, params.position_noise_std),
+      angle_noise_dist_(0.0, params.angle_noise_std){};
+
+CartPoleMeasurement CartPoleSensor::measure(const CartPoleState& state) {
+    const double x_noise = position_noise_dist_(rand_gen_);
+    const double theta_noise = angle_noise_dist_(rand_gen_);
+    return {.x = state.x + x_noise, .theta = state.theta + theta_noise};
+};
