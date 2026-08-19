@@ -40,12 +40,11 @@ class ConfigReader {
         return *value;
     }
 
-    template <class T>
-    tl::expected<T, ConfigError> finish(T value) const {
+    [[nodiscard]] tl::expected<void, ConfigError> finish() const {
         if (error_) {
             return tl::unexpected(*error_);
         }
-        return value;
+        return {};
     }
 
    private:
@@ -185,7 +184,10 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
                      .controller = reader_controller_config(reader),
                      .actuator = reader_actuator_config(reader)};
 
-    return reader.finish(config);
+    if (auto res = reader.finish(); !res) {
+        return tl::unexpected(res.error());
+    }
+    return config;
 }
 
 void validate_telemetry_config(const AppConfig& config,
@@ -307,7 +309,7 @@ tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
         return tl::unexpected(toml_parse_error_to_config_error(result.error()));
     }
 
-    const auto config = decode_config(result.table());
+    auto config = decode_config(result.table());
     if (!config) {
         return tl::unexpected(config.error());
     }
@@ -316,7 +318,7 @@ tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
         return tl::unexpected(validation.error());
     }
 
-    return *config;
+    return config;
 }
 
 std::ostream& operator<<(std::ostream& out, const ConfigError& err) {
