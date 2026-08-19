@@ -1,5 +1,7 @@
 #pragma once
 
+#include <random>
+
 struct CartPoleState {
     double x{};
     double x_dot{};
@@ -28,4 +30,28 @@ class CartPole {
    private:
     CartPoleParams params_;
     CartPoleState state_;
+};
+
+struct CartPoleSensorParams {
+    double position_noise_std{};
+    double angle_noise_std{};
+    unsigned random_seed{};
+};
+
+struct CartPoleMeasurement {
+    double x{};
+    double theta{};
+};
+
+class CartPoleSensor {
+   public:
+    explicit CartPoleSensor(CartPoleSensorParams params);
+
+    [[nodiscard]] CartPoleMeasurement measure(const CartPoleState& state);
+
+   private:
+    CartPoleSensorParams params_;
+    std::mt19937 rand_gen_;
+    std::normal_distribution<> position_noise_dist_;
+    std::normal_distribution<> angle_noise_dist_;
 };
