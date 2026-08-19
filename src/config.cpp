@@ -211,7 +211,7 @@ void validate_plant_config(const AppConfig& config,
                                   "cart damping must be non negative");
     validator.ensure_positive(config.plant_params.cart_mass, "plant.cart_mass",
                               "cart mass must be positive");
-    validator.ensure_positive(config.plant_params.pole_mass, "plant.pole_masss",
+    validator.ensure_positive(config.plant_params.pole_mass, "plant.pole_mass",
                               "pole mass must be positive");
     validator.ensure_positive(config.plant_params.pole_length,
                               "plant.pole_length",
@@ -230,7 +230,7 @@ void validate_controller_config(const AppConfig& config,
                               "controller.swing_up.cart_mass",
                               "cart mass must be positive");
     validator.ensure_positive(config.controller.swing_up.pole_mass,
-                              "controller.swing_up.pole_masss",
+                              "controller.swing_up.pole_mass",
                               "pole mass must be positive");
     validator.ensure_positive(config.controller.swing_up.pole_length,
                               "controller.swing_up.pole_length",
@@ -262,7 +262,7 @@ void validate_controller_config(const AppConfig& config,
                               "release angle must be positive");
     validator.ensure_positive(
         config.controller.switching.release_angular_velocity,
-        "controller.switching.release_angle_velocity",
+        "controller.switching.release_angular_velocity",
         "release angular velocity must be positive");
     validator.ensure_greater(config.controller.switching.release_angle,
                              config.controller.switching.capture_angle,
