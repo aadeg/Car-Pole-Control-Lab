@@ -86,11 +86,6 @@ int telemetry_buffer_size(const TelemetryConfig& config);
 const char* controller_mode_to_str(ControllerMode mode);
 
 int main() {
-    GLFWwindow* window = setup_glfw();
-
-    // Setup Dear ImGui context
-    setup_imgui(window);
-
     // Reading configuration
     const tl::expected<AppConfig, ConfigError> config
         = parse_config("config/default.toml");
@@ -98,6 +93,11 @@ int main() {
         std::cerr << config.error() << '\n';
         return -1;
     }
+
+    GLFWwindow* window = setup_glfw();
+
+    // Setup Dear ImGui context
+    setup_imgui(window);
 
     // Application state
     ApplicationState app{
