@@ -75,17 +75,7 @@ ActuatorConfig reader_actuator_config(ConfigReader& reader) {
     return {.force_limit = reader.require<double>("actuator.force_limit")};
 }
 
-}  // namespace
-
-tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
-    const toml::parse_result result = toml::parse_file(file_path);
-
-    if (!result) {
-        return tl::unexpected(toml_parse_error_to_config_error(result.error()));
-    }
-
-    const toml::table& tbl = result.table();
-
+tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
     ConfigReader reader(tbl);
 
     AppConfig config{.simulation = read_simulation_config(reader),
@@ -95,6 +85,127 @@ tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
                      .actuator = reader_actuator_config(reader)};
 
     return reader.finish(config);
+}
+
+void validate_telemetry_config(const AppConfig& config,
+                               ConfigValidator& validator) {
+    validator.ensure_positive(config.telemetry.dt, "telemetry.dt",
+                              "telemetry step must be positive");
+    validator.ensure_greater_equal(
+        config.telemetry.dt, config.simulation.dt, "telemetry.dt",
+        "telemetry step must be greater or equal to simulation step");
+    validator.ensure_positive(config.telemetry.history, "telemetry.history",
+                              "telemetry history must be positive");
+    validator.ensure_greater_equal(
+        config.telemetry.history, config.telemetry.dt, "telemetry.history",
+        "telemetry history must be greater or equal to telemetry step");
+}
+
+void validate_plant_config(AppConfig& config, ConfigValidator& validator) {
+    validator.ensure_non_negative(config.plant_params.cart_damping,
+                                  "plant.cart_damping",
+                                  "cart damping must be non negative");
+    validator.ensure_positive(config.plant_params.cart_mass, "plant.cart_mass",
+                              "cart mass must be positive");
+    validator.ensure_positive(config.plant_params.pole_mass, "plant.pole_masss",
+                              "pole mass must be positive");
+    validator.ensure_positive(config.plant_params.pole_length,
+                              "plant.pole_length",
+                              "pole length must be positive");
+    validator.ensure_positive(config.plant_params.gravity, "plant.gravity",
+                              "gravity must be positive");
+}
+
+void validate_controller_config(AppConfig& config, ConfigValidator& validator) {
+    // swing up
+    validator.ensure_non_negative(config.controller.swing_up.cart_damping,
+                                  "controller.swing_up.cart_damping",
+                                  "cart damping must be non negative");
+    validator.ensure_positive(config.controller.swing_up.cart_mass,
+                              "controller.swing_up.cart_mass",
+                              "cart mass must be positive");
+    validator.ensure_positive(config.controller.swing_up.pole_mass,
+                              "controller.swing_up.pole_masss",
+                              "pole mass must be positive");
+    validator.ensure_positive(config.controller.swing_up.pole_length,
+                              "controller.swing_up.pole_length",
+                              "pole length must be positive");
+    validator.ensure_positive(config.controller.swing_up.gravity,
+                              "controller.swing_up.gravity",
+                              "gravity must be positive");
+    validator.ensure_non_negative(config.controller.swing_up.k_e,
+                                  "controller.swing_up.k_e",
+                                  "k_e must be non negative");
+    validator.ensure_non_negative(config.controller.swing_up.k_p,
+                                  "controller.swing_up.k_p",
+                                  "k_p must be non negative");
+
+    // switching
+    validator.ensure_positive(config.controller.switching.capture_angle,
+                              "controller.switching.capture_angle_deg",
+                              "capture angle must be positive");
+    validator.ensure_positive(
+        config.controller.switching.capture_angular_velocity,
+        "controller.switching.capture_angular_velocity",
+        "capture angular velocity must be positive");
+    validator.ensure_between_equal(
+        config.controller.switching.capture_force_fraction, 0.0, 1.0,
+        "controller.switching.capture_force_fraction",
+        "capture force fraction must be between 0.0 and 1.0");
+    validator.ensure_positive(config.controller.switching.release_angle,
+                              "controller.switching.release_angle_deg",
+                              "release angle must be positive");
+    validator.ensure_positive(
+        config.controller.switching.release_angular_velocity,
+        "controller.switching.release_angle_velocity",
+        "release angular velocity must be positive");
+    validator.ensure_greater_equal(
+        config.controller.switching.release_angle,
+        config.controller.switching.capture_angle,
+        "controller.switching.release_angle_deg",
+        "release angle must be greater or equal to capture angle");
+    validator.ensure_greater_equal(
+        config.controller.switching.release_angular_velocity,
+        config.controller.switching.capture_angular_velocity,
+        "controller.switching.release_angular_velocity",
+        "release angular velocity must be greater or equal to capture angular "
+        "velocity");
+}
+
+tl::expected<AppConfig, ConfigError> validate_config(AppConfig config) {
+    ConfigValidator validator;
+
+    // simulation
+    validator.ensure_positive(config.simulation.dt, "simulation.dt",
+                              "simulation step must be positive");
+
+    // telemetry
+    validate_telemetry_config(config, validator);
+
+    // plant
+    validate_plant_config(config, validator);
+
+    // controller
+    validate_controller_config(config, validator);
+
+    // actuator
+    validator.ensure_positive(config.actuator.force_limit,
+                              "actuator.force_limit",
+                              "force limit must be positive");
+
+    return validator.finish(config);
+}
+
+}  // namespace
+
+tl::expected<AppConfig, ConfigError> parse_config(std::string_view file_path) {
+    const toml::parse_result result = toml::parse_file(file_path);
+
+    if (!result) {
+        return tl::unexpected(toml_parse_error_to_config_error(result.error()));
+    }
+
+    return decode_config(result.table()).and_then(validate_config);
 }
 
 std::ostream& operator<<(std::ostream& out, const ConfigError& err) {

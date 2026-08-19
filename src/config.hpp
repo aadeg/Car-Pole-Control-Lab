@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #define TOML_EXCEPTIONS 0
 
 #include <ostream>
@@ -86,7 +87,60 @@ class ConfigReader {
 
    private:
     const toml::table& table_;
-    std::optional<ConfigError> error_;
+    std::optional<ConfigError> error_{std::nullopt};
+};
+
+class ConfigValidator {
+   private:
+    template <class F>
+    void ensure(F&& pred, std::string_view path, std::string_view reason) {
+        if (error_) {
+            return;
+        }
+
+        if (!pred()) {
+            error_ = ConfigError{.category = ConfigErrorType::InvalidValue,
+                                 .path = std::string(path),
+                                 .reason = std::string(reason)};
+        }
+    }
+
+   public:
+    template <class T>
+    void ensure_positive(T value, std::string_view path,
+                         std::string_view reason) {
+        ensure([&value]() { return value > 0; }, path, reason);
+    }
+
+    template <class T>
+    void ensure_non_negative(T value, std::string_view path,
+                             std::string_view reason) {
+        ensure([&value]() { return value >= 0; }, path, reason);
+    }
+
+    template <class T>
+    void ensure_greater_equal(T lhs, T rhs, std::string_view path,
+                              std::string_view reason) {
+        ensure([&lhs, &rhs]() { return lhs >= rhs; }, path, reason);
+    }
+
+    template <class T>
+    void ensure_between_equal(T value, T min, T max, std::string_view path,
+                              std::string_view reason) {
+        ensure([&value, &min, &max]() { return value >= min && value <= max; },
+               path, reason);
+    }
+
+    [[nodiscard]] tl::expected<AppConfig, ConfigError> finish(
+        AppConfig config) const {
+        if (error_) {
+            return tl::unexpected(*error_);
+        }
+        return config;
+    }
+
+   private:
+    std::optional<ConfigError> error_{std::nullopt};
 };
 
 std::ostream& operator<<(std::ostream& out, const ConfigError& err);
