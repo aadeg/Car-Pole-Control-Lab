@@ -1,7 +1,5 @@
 #include "config.hpp"
 
-#define TOML_EXCEPTIONS 0
-
 #include <iostream>
 #include <numbers>
 #include <sstream>

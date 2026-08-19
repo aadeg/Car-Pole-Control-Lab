@@ -99,6 +99,10 @@ target_link_libraries(pendulum_app PRIVATE
     tl::expected
 )
 
+target_compile_definitions(pendulum_app PRIVATE
+    TOML_EXCEPTIONS=0
+)
+
 set_target_properties(pendulum_app PROPERTIES
     COMPILE_FLAGS "-Wall -Wextra -Wpedantic -Werror -Wconversion"
 )
