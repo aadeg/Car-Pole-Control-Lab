@@ -1,0 +1,38 @@
+[simulation]
+dt = 0.001
+
+[telemetry]
+dt = 0.01        # [s]
+history = 10.0   # [s]
+
+[plant]
+cart_mass = 1.0     # [kg]
+pole_mass = 0.1     # [kg]
+pole_length = 0.5   # [m]
+gravity = 9.81      # [m/s^2]
+cart_damping = 0.0  # [N/(m/s)]
+
+[controller.stabilizer]
+x = -3.16227766
+x_dot = -4.32586379
+theta = 38.2657359
+theta_dot = 8.32203874
+
+[controller.swing_up]
+cart_mass = 1.0
+pole_mass = 0.1
+pole_length = 0.5
+gravity = 9.81
+cart_damping = 0.0
+k_e = 3.0
+k_p = 1.0
+
+[controller.switching]
+capture_angle_deg = 20.0
+capture_angular_velocity = 1.0
+capture_force_fraction = 0.7
+release_angle_deg = 45.0
+release_angular_velocity = 2.0
+
+[actuator]
+force_limit = 5.0

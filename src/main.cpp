@@ -19,29 +19,26 @@
 #include <numbers>
 #include <optional>
 #include <stdexcept>
+#include <tl/expected.hpp>
 #include <utility>
 
 #include "cart_pole.hpp"
+#include "config.hpp"
 #include "controller.hpp"
 #include "signals_buffer.hpp"
 #include "utils.hpp"
 
-static constexpr double sim_dt = 1e-3;
-static constexpr double telemetry_dt = 1e-2;
-static constexpr double telemetry_history_sec = 10.0;
-static constexpr double swing_up_on_threshold = 45.0 * std::numbers::pi / 180.0;
-static constexpr double swing_up_off_threshold
-    = 20.0 * std::numbers::pi / 180.0;
-
 struct SimState {
+    const double sim_dt;
     double time{0.0};
     double accumulator{0.0};
-    double telemetry_accumulator{0.0};
     bool is_running{true};
     std::chrono::steady_clock::time_point prev_time{};
 };
 
 struct TelemetryState {
+    const double dt;
+    const double history;
     double accumulator{0.0};
     SignalsBuffer buffer;
 };
@@ -73,22 +70,19 @@ bool sim_step(
 void reset_state(ApplicationState& app);
 void render_cart_pole(const CartPoleState& state);
 void render_controls(ApplicationState& app, SimState& sim);
-void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer);
-void render_overview_plots(SimState& sim,
-                           const SignalsBuffer& telemetry_buffer);
-void render_cart_pos_plot(SimState& sim, const SignalsBuffer& telemetry_buffer);
-void render_pole_angle_plot(SimState& sim,
-                            const SignalsBuffer& telemetry_buffer);
-void render_force_plot(SimState& sim, const SignalsBuffer& telemetry_buffer);
+void render_plots(SimState& sim, const TelemetryState& telemetry);
+void render_overview_plots(SimState& sim, const TelemetryState& telemetry);
+void render_cart_pos_plot(SimState& sim, const TelemetryState& telemetry);
+void render_pole_angle_plot(SimState& sim, const TelemetryState& telemetry);
+void render_force_plot(SimState& sim, const TelemetryState& telemetry);
 
-void render_energy_plot(SimState& sim, const SignalsBuffer& telemetry_buffer);
+void render_energy_plot(SimState& sim, const TelemetryState& telemetry);
 void render_cart_acc_target_plot(SimState& sim,
-                                 const SignalsBuffer& telemetry_buffer);
-void render_swing_up_plots(SimState& sim,
-                           const SignalsBuffer& telemetry_buffer);
+                                 const TelemetryState& telemetry);
+void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry);
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
-int telemetry_buffer_size();
+int telemetry_buffer_size(const TelemetryConfig& config);
 const char* controller_mode_to_str(ControllerMode mode);
 
 int main() {
@@ -97,51 +91,41 @@ int main() {
     // Setup Dear ImGui context
     setup_imgui(window);
 
-    // Application state
-    CartPoleParams cart_pole_params = {.cart_mass = 1.0,
-                                       .pole_mass = 0.1,
-                                       .pole_length = 0.5,
-                                       .gravity = 9.81,
-                                       .cart_damping = 0.0};
+    // Reading configuration
+    const tl::expected<AppConfig, ConfigError> config
+        = parse_config("config/default.toml");
+    if (!config) {
+        std::cerr << config.error() << '\n';
+        return -1;
+    }
 
-    CartPoleControllerParams ctrl_params{
-        .stabilizer{.x = -3.16227766,
-                    .x_dot = -4.32586379,
-                    .theta = 38.2657359,
-                    .theta_dot = 8.32203874},
-        .swing_up{.cart_mass = 1.0,
-                  .pole_mass = 0.1,
-                  .pole_length = 0.5,
-                  .gravity = 9.81,
-                  .cart_damping = 0.0,
-                  .k_e = 3.0,
-                  .k_p = 1.0},
-        .switching{.capture_angle = swing_up_off_threshold,
-                   .capture_angular_velocity = 1.0,
-                   .capture_force_fraction = 0.7,
-                   .release_angle = swing_up_on_threshold,
-                   .release_angular_velocity = 2.0}};
-    ApplicationState app{.cart_pole = CartPole{cart_pole_params},
-                         .ctrl{ctrl_params},
-                         .manual_force = 0.0,
-                         .enable_ctrl = true};
+    // Application state
+    ApplicationState app{
+        .cart_pole = CartPole{config->plant_params},
+        .ctrl{config->controller},
+        .force_limit = static_cast<float>(config->actuator.force_limit),
+        .manual_force = 0.0,
+        .enable_ctrl = true};
     reset_state(app);
 
     // Simulation
-    SimState sim{.time = 0.0,
+    SimState sim{.sim_dt = config->simulation.dt,
+                 .time = 0.0,
                  .accumulator = 0.0,
                  .prev_time = std::chrono::steady_clock::now()};
 
     // Telemetry
-    TelemetryState telemetry{.accumulator = 0.0,
-                             .buffer{telemetry_buffer_size()}};
+    TelemetryState telemetry{.dt = config->telemetry.dt,
+                             .history = config->telemetry.history,
+                             .accumulator = 0.0,
+                             .buffer{telemetry_buffer_size(config->telemetry)}};
     auto on_simulation_step = [&telemetry](const ApplicationState& app,
                                            const SimState& sim, double dt) {
         telemetry.accumulator += dt;
 
-        while (telemetry.accumulator >= telemetry_dt) {
+        while (telemetry.accumulator >= telemetry.dt) {
             capture_signals(telemetry.buffer, app, sim);
-            telemetry.accumulator -= telemetry_dt;
+            telemetry.accumulator -= telemetry.dt;
         }
     };
     capture_signals(telemetry.buffer, app, sim);
@@ -158,7 +142,7 @@ int main() {
         // Rendering
         render_cart_pole(app.cart_pole.state());
         render_controls(app, sim);
-        render_plots(sim, telemetry.buffer);
+        render_plots(sim, telemetry);
 
         ImGui::Render();
 
@@ -248,8 +232,8 @@ bool sim_step(
 
     if (sim.is_running) {
         sim.accumulator += frame_time;
-        while (sim.accumulator >= sim_dt) {
-            sim.time += sim_dt;
+        while (sim.accumulator >= sim.sim_dt) {
+            sim.time += sim.sim_dt;
 
             app.ctrl_result = app.ctrl.compute(app.cart_pole.state(), app.x_ref,
                                                app.force_limit);
@@ -264,11 +248,11 @@ bool sim_step(
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
-            app.cart_pole.step(app.force_applied, sim_dt);
-            sim.accumulator -= sim_dt;
+            app.cart_pole.step(app.force_applied, sim.sim_dt);
+            sim.accumulator -= sim.sim_dt;
 
             if (callback.has_value()) {
-                callback.value()(app, sim, sim_dt);
+                callback.value()(app, sim, sim.sim_dt);
             }
         }
         return true;
@@ -395,16 +379,16 @@ void render_cart_pole(const CartPoleState& state) {
     ImGui::End();
 }
 
-void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
+void render_plots(SimState& sim, const TelemetryState& telemetry) {
     if (ImGui::Begin("Plots")) {
         if (ImGui::BeginTabBar("PlotTabs", ImGuiTabBarFlags_None)) {
             if (ImGui::BeginTabItem("Overview")) {
-                render_overview_plots(sim, telemetry_buffer);
+                render_overview_plots(sim, telemetry);
                 ImGui::EndTabItem();
             }
 
             if (ImGui::BeginTabItem("Swing Up")) {
-                render_swing_up_plots(sim, telemetry_buffer);
+                render_swing_up_plots(sim, telemetry);
                 ImGui::EndTabItem();
             }
 
@@ -415,25 +399,23 @@ void render_plots(SimState& sim, const SignalsBuffer& telemetry_buffer) {
     ImGui::End();
 }
 
-void render_overview_plots(SimState& sim,
-                           const SignalsBuffer& telemetry_buffer) {
+void render_overview_plots(SimState& sim, const TelemetryState& telemetry) {
     static constexpr ImPlotSubplotFlags subplot_flags
         = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
           | ImPlotSubplotFlags_LinkAllX;
     if (ImPlot::BeginSubplots("", 3, 1,
                               ImVec2{-1, ImGui::GetTextLineHeight() * 40},
                               subplot_flags)) {
-        render_cart_pos_plot(sim, telemetry_buffer);
-        render_pole_angle_plot(sim, telemetry_buffer);
-        render_force_plot(sim, telemetry_buffer);
+        render_cart_pos_plot(sim, telemetry);
+        render_pole_angle_plot(sim, telemetry);
+        render_force_plot(sim, telemetry);
         ImPlot::EndSubplots();
     }
 }
 
-void render_cart_pos_plot(SimState& sim,
-                          const SignalsBuffer& telemetry_buffer) {
-    static constexpr float history = static_cast<float>(telemetry_history_sec);
-    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+void render_cart_pos_plot(SimState& sim, const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
     if (ImPlot::BeginPlot("Cart Position")) {
         ImPlot::SetupAxes(nullptr, "[m]");
@@ -441,21 +423,20 @@ void render_cart_pos_plot(SimState& sim,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -5.0f, 5.0f);
         ImPlotSpec spec;
-        spec.Offset = telemetry_buffer.get_offset();
+        spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
         ImPlot::PlotLine("x_ref", &telemetry_data[0].t,
-                         &telemetry_data[0].x_ref, telemetry_buffer.size(),
+                         &telemetry_data[0].x_ref, telemetry.buffer.size(),
                          spec);
         ImPlot::PlotLine("x", &telemetry_data[0].t, &telemetry_data[0].x,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::EndPlot();
     }
 }
 
-void render_pole_angle_plot(SimState& sim,
-                            const SignalsBuffer& telemetry_buffer) {
-    static constexpr float history = static_cast<float>(telemetry_history_sec);
-    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+void render_pole_angle_plot(SimState& sim, const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
     if (ImPlot::BeginPlot("Pole Angle")) {
         ImPlot::SetupAxes(nullptr, "[rad]");
@@ -463,17 +444,17 @@ void render_pole_angle_plot(SimState& sim,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -3.2f, 3.2f);
         ImPlotSpec spec;
-        spec.Offset = telemetry_buffer.get_offset();
+        spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
         ImPlot::PlotLine("th", &telemetry_data[0].t, &telemetry_data[0].theta,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::EndPlot();
     }
 }
 
-void render_force_plot(SimState& sim, const SignalsBuffer& telemetry_buffer) {
-    static constexpr float history = static_cast<float>(telemetry_history_sec);
-    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+void render_force_plot(SimState& sim, const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
 
     if (ImPlot::BeginPlot("Force")) {
         ImPlot::SetupAxes("time [sec]", "[N]");
@@ -482,81 +463,80 @@ void render_force_plot(SimState& sim, const SignalsBuffer& telemetry_buffer) {
         ImPlot::SetupAxisLimits(ImAxis_Y1, -21.0f, 21.0f);
 
         ImPlotSpec spec;
-        spec.Offset = telemetry_buffer.get_offset();
+        spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
         spec.FillAlpha = 0.40f;
         ImPlot::PlotShaded(
             "limits", &telemetry_data[0].t, &telemetry_data[0].force_limit_min,
-            &telemetry_data[0].force_limit_max, telemetry_buffer.size(), spec);
+            &telemetry_data[0].force_limit_max, telemetry.buffer.size(), spec);
 
         spec.FillAlpha = 1.0f;
         ImPlot::PlotLine("limits", &telemetry_data[0].t,
                          &telemetry_data[0].force_limit_min,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::PlotLine("limits", &telemetry_data[0].t,
                          &telemetry_data[0].force_limit_max,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
 
         ImPlot::PlotLine("actuated", &telemetry_data[0].t,
                          &telemetry_data[0].force_applied,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::PlotLine("command", &telemetry_data[0].t,
                          &telemetry_data[0].force_command,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
 
         ImPlot::EndPlot();
     }
 }
 
-void render_energy_plot(SimState& sim, const SignalsBuffer& telemetry_buffer) {
-    static constexpr float history = static_cast<float>(telemetry_history_sec);
-    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+void render_energy_plot(SimState& sim, const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Energy")) {
         ImPlot::SetupAxes(nullptr, "[J]");
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
         ImPlotSpec spec;
-        spec.Offset = telemetry_buffer.get_offset();
+        spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
         ImPlot::PlotLine("energy target", &telemetry_data[0].t,
                          &telemetry_data[0].energy_target,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::PlotLine("energy", &telemetry_data[0].t,
-                         &telemetry_data[0].energy, telemetry_buffer.size(),
+                         &telemetry_data[0].energy, telemetry.buffer.size(),
                          spec);
         ImPlot::EndPlot();
     }
 }
 
 void render_cart_acc_target_plot(SimState& sim,
-                                 const SignalsBuffer& telemetry_buffer) {
-    static constexpr float history = static_cast<float>(telemetry_history_sec);
-    const auto& telemetry_data = telemetry_buffer.get_data_ref();
+                                 const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Cart Target Acceleration")) {
         ImPlot::SetupAxes(nullptr, "[m/s^2]");
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -11.0f, 11.0f);
         ImPlotSpec spec;
-        spec.Offset = telemetry_buffer.get_offset();
+        spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
         ImPlot::PlotLine("target acc", &telemetry_data[0].t,
                          &telemetry_data[0].cart_acc_target,
-                         telemetry_buffer.size(), spec);
+                         telemetry.buffer.size(), spec);
         ImPlot::EndPlot();
     }
 }
-void render_swing_up_plots(SimState& sim,
-                           const SignalsBuffer& telemetry_buffer) {
+void render_swing_up_plots(SimState& sim, const TelemetryState& telemetry) {
     static constexpr ImPlotSubplotFlags subplot_flags
         = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
           | ImPlotSubplotFlags_LinkAllX;
     if (ImPlot::BeginSubplots("", 2, 1,
                               ImVec2{-1, ImGui::GetTextLineHeight() * 40},
                               subplot_flags)) {
-        render_energy_plot(sim, telemetry_buffer);
-        render_cart_acc_target_plot(sim, telemetry_buffer);
+        render_energy_plot(sim, telemetry);
+        render_cart_acc_target_plot(sim, telemetry);
 
         ImPlot::EndSubplots();
     }
@@ -581,9 +561,8 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          = static_cast<float>(app.ctrl_result.cart_acc_target)});
 }
 
-int telemetry_buffer_size() {
-    int buffer_size
-        = static_cast<int>(std::ceil(telemetry_history_sec / telemetry_dt));
+int telemetry_buffer_size(const TelemetryConfig& config) {
+    int buffer_size = static_cast<int>(std::ceil(config.history / config.dt));
     return buffer_size;
 }
 

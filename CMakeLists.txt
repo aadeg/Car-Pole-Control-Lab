@@ -88,6 +88,7 @@ add_executable(pendulum_app
     src/signals_buffer.cpp
     src/controller.cpp
     src/utils.cpp
+    src/config.cpp
 )
 
 target_link_libraries(pendulum_app PRIVATE
