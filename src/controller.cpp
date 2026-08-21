@@ -62,8 +62,9 @@ CartPoleController::CartPoleController(CartPoleControllerParams params)
       swing_up_{params.swing_up} {}
 
 ControlResult CartPoleController::compute(const CartPoleState& state,
+                                          const CartPoleState& est_state,
                                           double x_ref, double force_limit) {
-    const double force_stab = stabilizer_.compute_force(state, x_ref);
+    const double force_stab = stabilizer_.compute_force(est_state, x_ref);
     const EnergySwingUpControllerResult swing_up_res
         = swing_up_.compute(state, x_ref);
 

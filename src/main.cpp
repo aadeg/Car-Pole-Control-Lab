@@ -268,8 +268,9 @@ bool sim_step(
             sim.time += sim.sim_dt;
 
             app.measurement = app.sensor.measure(app.cart_pole.state());
-            app.ctrl_result = app.ctrl.compute(app.cart_pole.state(), app.x_ref,
-                                               app.force_limit);
+            app.ctrl_result
+                = app.ctrl.compute(app.cart_pole.state(), app.obsv.state(),
+                                   app.x_ref, app.force_limit);
             app.force_command = app.ctrl_result.force;
 
             if (!app.enable_ctrl) {
