@@ -103,7 +103,7 @@ void render_angle_obs_plot(const SimState& sim,
 void render_angular_velocity_obs_plot(const SimState& sim,
                                       const TelemetryState& telemetry);
 void render_velocity_obs_plot(const SimState& sim,
-                           const TelemetryState& telemetry);
+                              const TelemetryState& telemetry);
 void render_observer_plots(const SimState& sim,
                            const TelemetryState& telemetry);
 
@@ -269,8 +269,6 @@ bool sim_step(
             sim.time += sim.sim_dt;
 
             app.measurement = app.sensor.measure(app.cart_pole.state());
-            app.obsv_state
-                = app.obsv.update(app.measurement, app.force_applied);
             app.ctrl_result = app.ctrl.compute(app.cart_pole.state(), app.x_ref,
                                                app.force_limit);
             app.force_command = app.ctrl_result.force;
@@ -284,6 +282,15 @@ bool sim_step(
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
+
+            if (app.ctrl.get_mode() == ControllerMode::Stabilize) {
+                app.obsv_state
+                    = app.obsv.update(app.measurement, app.force_applied);
+            } else {
+                app.obsv_state = app.cart_pole.state();
+                app.obsv.reset(app.cart_pole.state());
+            }
+
             app.cart_pole.step(app.force_applied, sim.sim_dt);
             sim.accumulator -= sim.sim_dt;
 
