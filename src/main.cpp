@@ -25,6 +25,7 @@
 #include "cart_pole.hpp"
 #include "config.hpp"
 #include "controller.hpp"
+#include "observer.hpp"
 #include "signals_buffer.hpp"
 #include "utils.hpp"
 
@@ -49,6 +50,8 @@ struct ApplicationState {
     CartPoleMeasurement measurement;
     CartPoleController ctrl;
     ControlResult ctrl_result;
+    CartPoleObserver obsv;
+    CartPoleState obsv_state;
     double force_command{0.0};
     double force_applied{0.0};
 
@@ -118,6 +121,7 @@ int main() {
         .cart_pole = CartPole{config->plant_params},
         .sensor{sensor_params},
         .ctrl{config->controller},
+        .obsv{config->observer},
         .force_limit = static_cast<float>(config->actuator.force_limit),
         .manual_force = 0.0,
         .enable_ctrl = true};
@@ -251,6 +255,8 @@ bool sim_step(
             sim.time += sim.sim_dt;
 
             app.measurement = app.sensor.measure(app.cart_pole.state());
+            app.obsv_state
+                = app.obsv.update(app.measurement, app.force_applied);
             app.ctrl_result = app.ctrl.compute(app.cart_pole.state(), app.x_ref,
                                                app.force_limit);
             app.force_command = app.ctrl_result.force;
