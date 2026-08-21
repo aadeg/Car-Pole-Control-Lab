@@ -72,6 +72,12 @@ class ConfigReader {
         Eigen::Matrix<Scalar, Rows, Cols> rv;
         for (std::size_t i = 0; i < Rows; ++i) {
             const toml::array* row = (*matrix)[i].as_array();
+if (row == nullptr) {
+                error_ = ConfigError{.category = ConfigErrorType::InvalidType,
+                                     .path = std::string{path},
+                                     .reason = "must be a matrix"};
+                return {};
+            }
             if (row->size() != Cols) {
                 error_ = ConfigError{
                     .category = ConfigErrorType::InvalidType,
