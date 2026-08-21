@@ -72,7 +72,7 @@ class ConfigReader {
         Eigen::Matrix<Scalar, Rows, Cols> rv;
         for (std::size_t i = 0; i < Rows; ++i) {
             const toml::array* row = (*matrix)[i].as_array();
-if (row == nullptr) {
+            if (row == nullptr) {
                 error_ = ConfigError{.category = ConfigErrorType::InvalidType,
                                      .path = std::string{path},
                                      .reason = "must be a matrix"};
@@ -197,6 +197,15 @@ CartPoleParams read_plant_config(ConfigReader& reader) {
             .cart_damping = reader.require<double>("plant.cart_damping")};
 }
 
+CartPoleState read_plant_initial_state_config(ConfigReader& reader) {
+    return {
+        .x = reader.require<double>("plant.initial_state.x"),
+        .x_dot = reader.require<double>("plant.initial_state.x_dot"),
+        .theta = reader.require<double>("plant.initial_state.theta"),
+        .theta_dot = reader.require<double>("plant.initial_state.theta_dot"),
+    };
+}
+
 CartPoleControllerParams reader_controller_config(ConfigReader& reader) {
     static constexpr double deg_to_rad = std::numbers::pi / 180.0;
     return {
@@ -247,15 +256,27 @@ CartPoleObserverParams read_observer_config(ConfigReader& reader) {
             .L = reader.require_matrix<double, 4, 2>("observer.L")};
 }
 
+CartPoleState read_obsv_initial_state_config(ConfigReader& reader) {
+    return {
+        .x = reader.require<double>("observer.initial_state.x"),
+        .x_dot = reader.require<double>("observer.initial_state.x_dot"),
+        .theta = reader.require<double>("observer.initial_state.theta"),
+        .theta_dot = reader.require<double>("observer.initial_state.theta_dot"),
+    };
+}
+
 tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
     ConfigReader reader(tbl);
 
-    AppConfig config{.simulation = read_simulation_config(reader),
-                     .telemetry = read_telemetry_config(reader),
-                     .plant_params = read_plant_config(reader),
-                     .controller = reader_controller_config(reader),
-                     .actuator = reader_actuator_config(reader),
-                     .observer = read_observer_config(reader)};
+    AppConfig config{
+        .simulation = read_simulation_config(reader),
+        .telemetry = read_telemetry_config(reader),
+        .plant_params = read_plant_config(reader),
+        .plant_initial_state = read_plant_initial_state_config(reader),
+        .controller = reader_controller_config(reader),
+        .actuator = reader_actuator_config(reader),
+        .observer = read_observer_config(reader),
+        .observer_initial_state = read_obsv_initial_state_config(reader)};
 
     if (auto res = reader.finish(); !res) {
         return tl::unexpected(res.error());
