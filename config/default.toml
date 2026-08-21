@@ -12,6 +12,12 @@ pole_length = 0.5   # [m]
 gravity = 9.81      # [m/s^2]
 cart_damping = 0.0  # [N/(m/s)]
 
+[plant.initial_state]
+x = 0.0
+x_dot = 0.0
+theta = 0.0
+theta_dot = 0.0
+
 [controller.stabilizer]
 x = -3.16227766
 x_dot = -4.32586379
@@ -56,3 +62,9 @@ L = [
     [0.02525823, 0.07457999],
     [0.34749348, 0.55260535]
 ]
+
+[observer.initial_state]
+x = 0.5
+x_dot = -1.0
+theta = 0.1
+theta_dot = 2.0

@@ -27,9 +27,11 @@ struct AppConfig {
     SimulationConfig simulation;
     TelemetryConfig telemetry;
     CartPoleParams plant_params;
+    CartPoleState plant_initial_state;
     CartPoleControllerParams controller;
     ActuatorConfig actuator;
     CartPoleObserverParams observer;
+    CartPoleState observer_initial_state;
 };
 
 enum class ConfigErrorType {

@@ -45,6 +45,8 @@ struct TelemetryState {
 };
 
 struct ApplicationState {
+    const CartPoleState cart_initial_state;
+    const CartPoleState obsv_initial_state;
     CartPole cart_pole;
     CartPoleSensor sensor;
     CartPoleMeasurement measurement;
@@ -128,6 +130,8 @@ int main() {
     CartPoleSensorParams sensor_params{
         .position_noise_std = 2e-3, .angle_noise_std = 2e-3, .random_seed = 78};
     ApplicationState app{
+        .cart_initial_state = config->plant_initial_state,
+        .obsv_initial_state = config->observer_initial_state,
         .cart_pole = CartPole{config->plant_params},
         .sensor{sensor_params},
         .ctrl{config->controller},
@@ -296,10 +300,8 @@ void reset_state(ApplicationState& app) {
     app.manual_force = 0.0;
     app.x_ref = 0.0;
     app.ctrl.reset();
-    app.cart_pole.reset({.x = 0.0,
-                         .x_dot = 0.0,
-                         .theta = -std::numbers::pi,
-                         .theta_dot = 0.01});
+    app.cart_pole.reset(app.cart_initial_state);
+    app.obsv.reset(app.obsv_initial_state);
 }
 
 void render_controls(ApplicationState& app, SimState& sim) {
