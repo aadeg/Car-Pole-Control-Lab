@@ -98,6 +98,10 @@ void render_position_obs_plot(const SimState& sim,
                               const TelemetryState& telemetry);
 void render_angle_obs_plot(const SimState& sim,
                            const TelemetryState& telemetry);
+void render_angular_velocity_obs_plot(const SimState& sim,
+                                      const TelemetryState& telemetry);
+void render_velocity_obs_plot(const SimState& sim,
+                           const TelemetryState& telemetry);
 void render_observer_plots(const SimState& sim,
                            const TelemetryState& telemetry);
 
@@ -665,6 +669,27 @@ void render_position_obs_plot(const SimState& sim,
     }
 }
 
+void render_velocity_obs_plot(const SimState& sim,
+                              const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
+    if (ImPlot::BeginPlot("Cart Velocity")) {
+        ImPlot::SetupAxes(nullptr, "[m/s]");
+        ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                ImGuiCond_Always);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+        ImPlotSpec spec;
+        spec.Offset = telemetry.buffer.get_offset();
+        spec.Stride = sizeof(SignalsBuffer::Signals);
+        ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].x_dot,
+                         telemetry.buffer.size(), spec);
+        ImPlot::PlotLine("obsv", &telemetry_data[0].t,
+                         &telemetry_data[0].x_dot_obs, telemetry.buffer.size(),
+                         spec);
+        ImPlot::EndPlot();
+    }
+}
+
 void render_angle_obs_plot(const SimState& sim,
                            const TelemetryState& telemetry) {
     const float history = static_cast<float>(telemetry.history);
@@ -673,7 +698,7 @@ void render_angle_obs_plot(const SimState& sim,
         ImPlot::SetupAxes(nullptr, "[rad]");
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -3.2f, 3.2f);
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
@@ -689,17 +714,40 @@ void render_angle_obs_plot(const SimState& sim,
     }
 }
 
+void render_angular_velocity_obs_plot(const SimState& sim,
+                                      const TelemetryState& telemetry) {
+    const float history = static_cast<float>(telemetry.history);
+    const auto& telemetry_data = telemetry.buffer.get_data_ref();
+    if (ImPlot::BeginPlot("Pole Ang Vel")) {
+        ImPlot::SetupAxes(nullptr, "[rad/s]");
+        ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
+                                ImGuiCond_Always);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+        ImPlotSpec spec;
+        spec.Offset = telemetry.buffer.get_offset();
+        spec.Stride = sizeof(SignalsBuffer::Signals);
+        ImPlot::PlotLine("real", &telemetry_data[0].t,
+                         &telemetry_data[0].theta_dot, telemetry.buffer.size(),
+                         spec);
+        ImPlot::PlotLine("obsv", &telemetry_data[0].t,
+                         &telemetry_data[0].theta_dot_obs,
+                         telemetry.buffer.size(), spec);
+        ImPlot::EndPlot();
+    }
+}
+
 void render_observer_plots(const SimState& sim,
                            const TelemetryState& telemetry) {
     static constexpr ImPlotSubplotFlags subplot_flags
         = ImPlotSubplotFlags_NoTitle | ImPlotSubplotFlags_NoResize
           | ImPlotSubplotFlags_LinkAllX;
-    if (ImPlot::BeginSubplots("", 2, 1,
+    if (ImPlot::BeginSubplots("", 4, 1,
                               ImVec2{-1, ImGui::GetTextLineHeight() * 40},
                               subplot_flags)) {
         render_position_obs_plot(sim, telemetry);
-
+        render_velocity_obs_plot(sim, telemetry);
         render_angle_obs_plot(sim, telemetry);
+        render_angular_velocity_obs_plot(sim, telemetry);
 
         ImPlot::EndSubplots();
     }
