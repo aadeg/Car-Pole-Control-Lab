@@ -8,6 +8,7 @@
 
 #include "cart_pole.hpp"
 #include "controller.hpp"
+#include "observer.hpp"
 
 struct SimulationConfig {
     double dt;
@@ -28,6 +29,7 @@ struct AppConfig {
     CartPoleParams plant_params;
     CartPoleControllerParams controller;
     ActuatorConfig actuator;
+    CartPoleObserverParams observer;
 };
 
 enum class ConfigErrorType {

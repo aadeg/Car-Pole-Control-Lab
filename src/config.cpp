@@ -1,12 +1,16 @@
 #include "config.hpp"
 
+#include <Eigen/Dense>
 #include <iostream>
 #include <numbers>
 #include <sstream>
+#include <string>
+#include <string_view>
 #include <toml++/toml.hpp>
 
 #include "cart_pole.hpp"
 #include "controller.hpp"
+#include "observer.hpp"
 #include "tl/expected.hpp"
 
 namespace {
@@ -38,6 +42,59 @@ class ConfigReader {
         }
 
         return *value;
+    }
+
+    template <class Scalar, int Rows, int Cols>
+    Eigen::Matrix<Scalar, Rows, Cols> require_matrix(std::string_view path) {
+        const auto node = table_.at_path(path);
+        if (!node) {
+            error_ = ConfigError{.category = ConfigErrorType::MissingValue,
+                                 .path = std::string{path},
+                                 .reason = "required value is missing"};
+            return {};
+        }
+
+        const toml::array* matrix = node.as_array();
+        if (matrix == nullptr) {
+            error_ = ConfigError{.category = ConfigErrorType::InvalidType,
+                                 .path = std::string{path},
+                                 .reason = "must be a matrix"};
+            return {};
+        }
+        if (matrix->size() != Rows) {
+            error_ = ConfigError{
+                .category = ConfigErrorType::InvalidType,
+                .path = std::string{path},
+                .reason = "matrix must have " + std::to_string(Rows) + " rows"};
+            return {};
+        }
+
+        Eigen::Matrix<Scalar, Rows, Cols> rv;
+        for (std::size_t i = 0; i < Rows; ++i) {
+            const toml::array* row = (*matrix)[i].as_array();
+            if (row->size() != Cols) {
+                error_ = ConfigError{
+                    .category = ConfigErrorType::InvalidType,
+                    .path = std::string{path},
+                    .reason
+                    = "matrix must have " + std::to_string(Cols) + " columns"};
+                return {};
+            }
+            for (std::size_t j = 0; j < Cols; ++j) {
+                const auto value = (*row)[j].value<Scalar>();
+                if (!value) {
+                    error_ = ConfigError{
+                        .category = ConfigErrorType::InvalidType,
+                        .path = std::string{path},
+                        .reason = "matrix element has an invalid type"};
+                    return {};
+                }
+                rv(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j))
+                    = *value;
+            }
+        }
+
+        return rv;
     }
 
     [[nodiscard]] tl::expected<void, ConfigError> finish() const {
@@ -175,6 +232,15 @@ ActuatorConfig reader_actuator_config(ConfigReader& reader) {
     return {.force_limit = reader.require<double>("actuator.force_limit")};
 }
 
+CartPoleObserverParams read_observer_config(ConfigReader& reader) {
+    Eigen::Matrix<double, 2, 4> C;
+    C << 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0;
+    return {.A = reader.require_matrix<double, 4, 4>("observer.A"),
+            .B = reader.require_matrix<double, 4, 1>("observer.B"),
+            .C = C,
+            .L = reader.require_matrix<double, 4, 2>("observer.L")};
+}
+
 tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
     ConfigReader reader(tbl);
 
@@ -182,7 +248,8 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
                      .telemetry = read_telemetry_config(reader),
                      .plant_params = read_plant_config(reader),
                      .controller = reader_controller_config(reader),
-                     .actuator = reader_actuator_config(reader)};
+                     .actuator = reader_actuator_config(reader),
+                     .observer = read_observer_config(reader)};
 
     if (auto res = reader.finish(); !res) {
         return tl::unexpected(res.error());
