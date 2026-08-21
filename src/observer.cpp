@@ -20,22 +20,26 @@ Eigen::Vector2d meas_to_vec(const CartPoleMeasurement& measurement) {
 CartPoleObserver::CartPoleObserver(CartPoleObserverParams params)
     : params_{params} {};
 
-CartPoleState CartPoleObserver::update(const CartPoleMeasurement& measurement,
-                                       double force) {
+void CartPoleObserver::update(const CartPoleMeasurement& measurement,
+                              double force) {
     const auto& A = params_.A;
     const auto& B = params_.B;
     const auto& C = params_.C;
     const auto& L = params_.L;
 
     const Eigen::Vector2d y = meas_to_vec(measurement);
-    Eigen::Vector2d meas_err = y - C * est_state_;
+    Eigen::Vector4d x = state_to_vec(state_);
+
+    Eigen::Vector2d meas_err = y - C * x;
     meas_err(1) = wrap_to_pi(meas_err(1));
 
-    est_state_ = A * est_state_ + B * force + L * meas_err;
-    return vec_to_state(est_state_);
+    x = A * x + B * force + L * meas_err;
+    state_ = vec_to_state(x);
 };
 
 void CartPoleObserver::reset(CartPoleState initial_state) {
     initial_state.theta = wrap_to_pi(initial_state.theta);
-    est_state_ = state_to_vec(initial_state);
+    state_ = initial_state;
 }
+
+const CartPoleState& CartPoleObserver::state() const noexcept { return state_; }

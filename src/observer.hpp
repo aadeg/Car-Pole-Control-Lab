@@ -15,11 +15,11 @@ class CartPoleObserver {
    public:
     explicit CartPoleObserver(CartPoleObserverParams params);
 
-    [[nodiscard]] CartPoleState update(const CartPoleMeasurement& measurement,
-                                       double force);
+    void update(const CartPoleMeasurement& measurement, double force);
     void reset(CartPoleState initial_state);
+    [[nodiscard]] const CartPoleState& state() const noexcept;
 
    private:
     CartPoleObserverParams params_{};
-    Eigen::Vector4d est_state_{};
+    CartPoleState state_{};
 };
