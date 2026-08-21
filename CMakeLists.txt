@@ -89,6 +89,7 @@ add_executable(pendulum_app
     src/controller.cpp
     src/utils.cpp
     src/config.cpp
+    src/observer.cpp
 )
 
 target_link_libraries(pendulum_app PRIVATE
