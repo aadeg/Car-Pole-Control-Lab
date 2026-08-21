@@ -20,6 +20,10 @@ class SignalsBuffer {
         float cart_acc_target;
         float x_meas;
         float theta_meas;
+        float x_obs;
+        float x_dot_obs;
+        float theta_obs;
+        float theta_dot_obs;
     };
 
    private:
