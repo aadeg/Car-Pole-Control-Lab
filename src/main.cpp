@@ -53,7 +53,6 @@ struct ApplicationState {
     CartPoleController ctrl;
     ControlResult ctrl_result;
     CartPoleObserver obsv;
-    CartPoleState obsv_state;
     double force_command{0.0};
     double force_applied{0.0};
 
@@ -284,10 +283,8 @@ bool sim_step(
                 static_cast<double>(app.force_limit));
 
             if (app.ctrl.get_mode() == ControllerMode::Stabilize) {
-                app.obsv_state
-                    = app.obsv.update(app.measurement, app.force_applied);
+                app.obsv.update(app.measurement, app.force_applied);
             } else {
-                app.obsv_state = app.cart_pole.state();
                 app.obsv.reset(app.cart_pole.state());
             }
 
@@ -780,10 +777,10 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .cart_acc_target = static_cast<float>(app.ctrl_result.cart_acc_target),
          .x_meas = static_cast<float>(app.measurement.x),
          .theta_meas = static_cast<float>(wrap_to_pi(app.measurement.theta)),
-         .x_obs = static_cast<float>(app.obsv_state.x),
-         .x_dot_obs = static_cast<float>(app.obsv_state.x_dot),
-         .theta_obs = static_cast<float>(wrap_to_pi(app.obsv_state.theta)),
-         .theta_dot_obs = static_cast<float>(app.obsv_state.theta_dot)});
+         .x_obs = static_cast<float>(app.obsv.state().x),
+         .x_dot_obs = static_cast<float>(app.obsv.state().x_dot),
+         .theta_obs = static_cast<float>(wrap_to_pi(app.obsv.state().theta)),
+         .theta_dot_obs = static_cast<float>(app.obsv.state().theta_dot)});
 }
 
 int telemetry_buffer_size(const TelemetryConfig& config) {
