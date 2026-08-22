@@ -15,8 +15,8 @@ cart_damping = 0.0  # [N/(m/s)]
 [plant.initial_state]
 x = 0.0
 x_dot = 0.0
-theta = 0.0
-theta_dot = 0.0
+theta = 3.14
+theta_dot = 0.1
 
 [controller.stabilizer]
 x = -3.16227766
