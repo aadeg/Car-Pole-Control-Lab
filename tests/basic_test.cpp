@@ -6,6 +6,7 @@
 #include "cart_pole.hpp"
 #include "catch2/catch_approx.hpp"
 #include "controller.hpp"
+#include "statistics.hpp"
 
 namespace {
 
@@ -342,4 +343,45 @@ TEST_CASE("cart pole controller reset restores swing-up mode",
     ctrl.reset();
 
     REQUIRE(ctrl.get_mode() == ControllerMode::SwingUp);
+}
+
+TEST_CASE("RMSE correctly computed", "[statistics]") {
+    SECTION("initial RMSE is zero") {
+        RMSEStatistic rmse;
+        REQUIRE(rmse.get() == Catch::Approx(0.0));
+    }
+
+    SECTION("computing with a single negative error sample") {
+        RMSEStatistic rmse;
+        rmse.update(-1.0);
+        REQUIRE(rmse.get() == Catch::Approx(1.0));
+    }
+
+    SECTION("computing with a single positive error sample") {
+        RMSEStatistic rmse;
+        rmse.update(1.0);
+        REQUIRE(rmse.get() == Catch::Approx(1.0));
+    }
+
+    SECTION("computing with no error sample") {
+        RMSEStatistic rmse;
+        rmse.update(0.0);
+        REQUIRE(rmse.get() == Catch::Approx(0.0));
+    }
+
+    SECTION("computing with multiple zero error samples") {
+        RMSEStatistic rmse;
+        for (std::size_t i = 0; i < 5; ++i) {
+            rmse.update(0.0);
+        }
+        REQUIRE(rmse.get() == Catch::Approx(0.0));
+    }
+
+    SECTION("computing with constant error samples") {
+        RMSEStatistic rmse;
+        for (std::size_t i = 0; i < 5; ++i) {
+            rmse.update(-1.0);
+        }
+        REQUIRE(rmse.get() == Catch::Approx(1.0));
+    }
 }
