@@ -33,6 +33,11 @@ x_dot = 0.0
 theta = 3.14
 theta_dot = 0.1
 
+[sensor]
+random_seed = 78
+position_noise_std = 2e-3
+angle_noise_std = 2e-3
+
 [controller.stabilizer]
 x = -3.1
 x_dot = -4.3
