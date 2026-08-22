@@ -115,6 +115,7 @@ add_executable(pendulum_tests
     src/config.cpp
     src/controller.cpp
     src/utils.cpp
+    src/statistics.cpp
 )
 
 target_include_directories(pendulum_tests PRIVATE
