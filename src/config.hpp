@@ -32,6 +32,7 @@ struct AppConfig {
     ActuatorConfig actuator;
     CartPoleObserverParams observer;
     CartPoleState observer_initial_state;
+    CartPoleSensorParams sensor;
 };
 
 enum class ConfigErrorType {

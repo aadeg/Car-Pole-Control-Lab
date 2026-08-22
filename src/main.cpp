@@ -139,13 +139,11 @@ int main() {
     setup_imgui(window);
 
     // Application state
-    CartPoleSensorParams sensor_params{
-        .position_noise_std = 2e-3, .angle_noise_std = 2e-3, .random_seed = 78};
     ApplicationState app{
         .cart_initial_state = config->plant_initial_state,
         .obsv_initial_state = config->observer_initial_state,
         .cart_pole = CartPole{config->plant_params},
-        .sensor{sensor_params},
+        .sensor{config->sensor},
         .ctrl{config->controller},
         .obsv{config->observer},
         .force_limit = static_cast<float>(config->actuator.force_limit),

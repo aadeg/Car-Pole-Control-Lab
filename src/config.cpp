@@ -272,6 +272,14 @@ CartPoleState read_obsv_initial_state_config(ConfigReader& reader) {
     };
 }
 
+CartPoleSensorParams read_sensor_config(ConfigReader& reader) {
+    return {
+        .random_seed = reader.require<unsigned>("sensor.random_seed"),
+        .position_noise_std
+        = reader.require<double>("sensor.position_noise_std"),
+        .angle_noise_std = reader.require<double>("sensor.angle_noise_std")};
+}
+
 tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
     ConfigReader reader(tbl);
 
@@ -283,7 +291,8 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
         .controller = reader_controller_config(reader),
         .actuator = reader_actuator_config(reader),
         .observer = read_observer_config(reader),
-        .observer_initial_state = read_obsv_initial_state_config(reader)};
+        .observer_initial_state = read_obsv_initial_state_config(reader),
+        .sensor = read_sensor_config(reader)};
 
     if (auto res = reader.finish(); !res) {
         return tl::unexpected(res.error());
@@ -377,6 +386,16 @@ void validate_controller_config(const AppConfig& config,
         "velocity");
 }
 
+void validate_sensor_config(const AppConfig& config,
+                            ConfigValidator& validator) {
+    validator.ensure_non_negative(config.sensor.position_noise_std,
+                                  "sensor.position_noise_std",
+                                  "position noise std must be non negative");
+    validator.ensure_non_negative(config.sensor.angle_noise_std,
+                                  "sensor.angle_noise_std",
+                                  "angle noise std must be non negative");
+}
+
 tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     ConfigValidator validator;
 
@@ -402,6 +421,9 @@ tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     validator.ensure_equal(
         config.observer.dt, config.simulation.dt, "observer.dt",
         "observer update step must be equal to the simulation step");
+
+    // sensor
+    validate_sensor_config(config, validator);
 
     return validator.finish();
 }
