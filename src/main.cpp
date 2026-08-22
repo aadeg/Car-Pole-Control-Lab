@@ -27,6 +27,7 @@
 #include "controller.hpp"
 #include "observer.hpp"
 #include "signals_buffer.hpp"
+#include "statistics.hpp"
 #include "utils.hpp"
 
 struct SimState {
@@ -62,6 +63,15 @@ struct ApplicationState {
     float force_limit{5.0};
 };
 
+struct Statistics {
+    struct {
+        RMSEStatistic x_rmse;
+        RMSEStatistic x_dot_rmse;
+        RMSEStatistic theta_rmse;
+        RMSEStatistic theta_dot_rmse;
+    } obsv;
+};
+
 GLFWwindow* setup_glfw();
 void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
@@ -74,8 +84,10 @@ bool sim_step(
         callback
     = std::nullopt);
 void reset_state(ApplicationState& app);
+void reset_statistics(Statistics& statistics);
 void render_cart_pole(const CartPoleState& state);
-void render_controls(ApplicationState& app, SimState& sim);
+void render_controls(ApplicationState& app, SimState& sim,
+                     Statistics& statistics);
 void render_plots(const SimState& sim, const TelemetryState& telemetry);
 void render_overview_plots(const SimState& sim,
                            const TelemetryState& telemetry);
@@ -110,6 +122,7 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
 int telemetry_buffer_size(const TelemetryConfig& config);
 const char* controller_mode_to_str(ControllerMode mode);
+void update_statistics(const ApplicationState& app, Statistics& statistics);
 
 int main() {
     // Reading configuration
@@ -162,10 +175,14 @@ int main() {
     };
     capture_signals(telemetry.buffer, app, sim);
 
+    // Statistics
+    Statistics statistics;
+
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
         sim_step(sim, app, on_simulation_step);
+        update_statistics(app, statistics);
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -173,7 +190,7 @@ int main() {
 
         // Rendering
         render_cart_pole(app.cart_pole.state());
-        render_controls(app, sim);
+        render_controls(app, sim, statistics);
         render_plots(sim, telemetry);
 
         ImGui::Render();
@@ -309,7 +326,15 @@ void reset_state(ApplicationState& app) {
     app.obsv.reset(app.obsv_initial_state);
 }
 
-void render_controls(ApplicationState& app, SimState& sim) {
+void reset_statistics(Statistics& statistics) {
+    statistics.obsv.x_rmse.reset();
+    statistics.obsv.x_dot_rmse.reset();
+    statistics.obsv.theta_rmse.reset();
+    statistics.obsv.theta_dot_rmse.reset();
+}
+
+void render_controls(ApplicationState& app, SimState& sim,
+                     Statistics& statistics) {
     if (ImGui::Begin("Simulation")) {
         ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
 
@@ -327,6 +352,7 @@ void render_controls(ApplicationState& app, SimState& sim) {
         ImGui::SameLine();
         if (ImGui::Button("Reset")) {
             reset_state(app);
+            reset_statistics(statistics);
         }
 
         if (ImGui::Button(app.enable_ctrl ? "Disable Controller###EnblCtrl"
@@ -356,6 +382,14 @@ void render_controls(ApplicationState& app, SimState& sim) {
             "mode       %-s",
             std::string(controller_mode_to_str(app.ctrl.get_mode())).c_str());
         ImGui::Text("force   %8.3f N", app.force_applied);
+
+        ImGui::Separator();
+        ImGui::Text("observer");
+        ImGui::Text("RMSE x      %8.3f m", statistics.obsv.x_rmse.get());
+        ImGui::Text("RMSE x_dot  %8.3f m/s", statistics.obsv.x_dot_rmse.get());
+        ImGui::Text("RMSE th     %8.3f rad", statistics.obsv.theta_rmse.get());
+        ImGui::Text("RMSE th_dot %8.3f rad/s",
+                    statistics.obsv.theta_dot_rmse.get());
 
         ImGui::Separator();
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
@@ -797,4 +831,14 @@ const char* controller_mode_to_str(ControllerMode mode) {
             return "SwingUp";
     }
     return "Unknown";
+}
+
+void update_statistics(const ApplicationState& app, Statistics& statistics) {
+    statistics.obsv.x_rmse.update(app.cart_pole.state().x - app.obsv.state().x);
+    statistics.obsv.x_dot_rmse.update(app.cart_pole.state().x_dot
+                                      - app.obsv.state().x_dot);
+    statistics.obsv.theta_rmse.update(
+        wrap_to_pi(app.cart_pole.state().theta - app.obsv.state().theta));
+    statistics.obsv.theta_dot_rmse.update(app.cart_pole.state().theta_dot
+                                          - app.obsv.state().theta_dot);
 }
