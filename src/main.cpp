@@ -78,7 +78,7 @@ void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
 
 bool sim_step(
-    SimState& sim, ApplicationState& app,
+    SimState& sim, ApplicationState& app, Statistics& statistics,
     std::optional<
         std::function<void(const ApplicationState&, const SimState&, double)>>
         callback
@@ -181,8 +181,7 @@ int main() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        sim_step(sim, app, on_simulation_step);
-        update_statistics(app, statistics);
+        sim_step(sim, app, statistics, on_simulation_step);
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -268,7 +267,7 @@ void cleanup_imgui() {
 }
 
 bool sim_step(
-    SimState& sim, ApplicationState& app,
+    SimState& sim, ApplicationState& app, Statistics& statistics,
     std::optional<
         std::function<void(const ApplicationState&, const SimState&, double)>>
         callback) {
@@ -312,6 +311,8 @@ bool sim_step(
             if (callback.has_value()) {
                 callback.value()(app, sim, sim.sim_dt);
             }
+
+            update_statistics(app, statistics);
         }
         return true;
     }
