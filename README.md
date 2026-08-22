@@ -1,159 +1,108 @@
 # Cart-Pole Control Lab
 
-An interactive cart-pole simulator and control laboratory written in Modern C++.
-
-The project is primarily educational: it combines nonlinear simulation, classical
-control analysis, and a small real-time UI without turning the codebase into a
-generic physics or control framework.
+An interactive cart-pole simulation and control laboratory written in Modern
+C++. The project combines nonlinear simulation, control-system design, state
+estimation, and real-time visualisation in a deliberately small codebase.
 
 ## Features
 
-- Nonlinear cart-pole model with a point-mass pendulum
-- Configurable fixed-step real-time simulation (`1 ms` by default)
-- Dear ImGui / GLFW / OpenGL visualisation
+- Nonlinear point-mass cart-pole model with configurable fixed-step simulation
 - Manual force input, play/pause, reset, and disturbances
-- State, force, energy, and swing-up acceleration plots using ImPlot
-- Energy-based swing-up controller
-- LQR state-feedback controller for upright stabilisation and cart-position tracking
-- Hybrid controller with hysteresis-based switching between swing-up and
-  stabilisation
-- Adjustable cart-position reference and actuator-force limit
-- Separate display of commanded and applied force
-- TOML configuration for simulation, telemetry, plant, controller, and actuator
-  parameters
-- Catch2 tests for the model, controllers, configuration parser, and validator
-- Jupyter notebook for symbolic derivation, linearisation, controllability, and
-  controller design
+- Energy-based swing-up and LQR upright stabilisation
+- Hysteresis-based switching between the two controllers
+- Force saturation with separate commanded and applied force
+- Noisy position and angle measurements with a reproducible random seed
+- Discrete linear observer for estimating cart and pole velocities
+- LQR feedback based on the estimated state
+- ImPlot views for states, measurements, estimates, energy, and control effort
+- Online RMSE statistics for the state estimate
+- TOML configuration with parsing and validation
+- Catch2 tests for the model, controllers, sensor, observer, statistics, and
+  configuration
 
-## Model and conventions
+## Model conventions
 
-The state is
+The state is `[x, x_dot, theta, theta_dot]`:
 
-\[
-X = [x, \dot{x}, \theta, \dot{\theta}]^T.
-\]
+- positive `x` and force point to the right;
+- `theta = 0` is the upright equilibrium;
+- positive `theta` is counter-clockwise;
+- `theta = pi` is the hanging equilibrium.
 
-- `x > 0`: cart moves right
-- `F > 0`: force on the cart points right
-- `theta = 0`: pendulum upright
-- `theta > 0`: counter-clockwise rotation
-- `theta = pi`: pendulum hanging down
+The model includes cart mass, pole point mass, pivot-to-mass distance, gravity,
+and viscous cart damping.
 
-The upright equilibrium is therefore
+## Control and estimation
 
-\[
-x = \dot{x} = \theta = \dot{\theta} = 0.
-\]
+The runtime controller has two modes:
 
-The V1 model contains cart mass `M`, pole point mass `m`, pivot-to-mass distance
-`l`, gravity `g`, viscous cart damping `b`, and the external cart force `F`.
+- **SwingUp** uses the nonlinear simulated state and an energy-based control law.
+- **Stabilize** uses an LQR controller driven by the observer state estimate.
 
-## Controllers
+The hybrid controller enters `Stabilize` only when angle, angular velocity, and
+available actuator margin satisfy the capture conditions. Separate release
+thresholds provide hysteresis.
 
-The runtime controller combines two control laws. Away from the upright
-equilibrium, an energy-based controller pumps energy into the pendulum while
-regulating the cart position. Near the upright equilibrium, an LQR
-state-feedback controller stabilises the pole and tracks the cart-position
-reference:
-
-\[
-F_{command} = -K (X - X_{reference}),
-\qquad
-X_{reference} = [x_{reference}, 0, 0, 0]^T.
-\]
-
-The hybrid controller switches to LQR only when the pole angle and angular
-velocity are inside the capture region and the requested stabilising force has
-sufficient actuator margin. Separate capture and release thresholds introduce
-hysteresis and prevent rapid switching between the two modes.
-
-The actuator limit is applied outside the controller:
-
-\[
-F_{applied} = clamp(F_{command}, -F_{max}, F_{max}).
-\]
-
-This distinction is shown in the UI because saturation changes the closed-loop
-behaviour and limits the region in which the linear controller is reliable.
-
-The notebook also includes a pole-placement design and the derivation of the
-energy-based swing-up law. Pole placement and LQR produce the same stabilising
-control-law structure; only the gain vector `K` changes.
+The sensor measures only cart position and pole angle. A discrete linear
+observer estimates the complete state near the upright equilibrium. The UI
+shows real, measured, and estimated signals together with their RMSE.
 
 ## Configuration
 
-Runtime parameters are stored in `config/default.toml`. The configuration
-contains:
+Runtime settings are stored in [`config/default.toml`](config/default.toml):
 
-- simulation step;
-- telemetry sampling step and history length;
-- nonlinear plant parameters;
-- LQR gains;
-- nominal model and gains used by the swing-up controller;
-- hybrid-controller capture and release thresholds;
-- actuator-force limit.
+- simulation and telemetry timing;
+- plant parameters and initial state;
+- sensor noise and random seed;
+- LQR, swing-up, and switching parameters;
+- actuator-force limit;
+- discrete observer matrices, sample time, and initial state.
 
-Plant parameters and the nominal parameters used by the swing-up controller are
-intentionally separate. This makes it possible to introduce a model mismatch
-and study controller robustness without changing the implementation.
+Plant parameters and the nominal swing-up model are intentionally separate so
+that model mismatch can be tested. Keys ending in `_deg` are converted to
+radians; other physical quantities use SI units. The observer sample time must
+match the simulation step.
 
-Angles in the configuration file are expressed in degrees when the key has the
-`_deg` suffix. They are converted to radians while loading the configuration.
-All other physical quantities use SI units.
-
-The application validates required values, TOML types, physical constraints,
-telemetry timing, and switching hysteresis before initialising the graphical
-interface. Invalid configurations are reported on standard error and prevent
-the application from starting.
-
-## Requirements
-
-- CMake 3.28 or newer
-- A C++20 compiler
-- GLFW
-- OpenGL
-- Eigen3
-- Ninja (recommended)
-
-The CMake configuration fetches Dear ImGui, ImPlot, Catch2, toml++, and
-tl::expected automatically.
+The application validates the configuration before initialising the graphical
+interface and reports invalid or missing values on standard error.
 
 ## Build and run
 
-Configure and build the project:
+Requirements:
+
+- CMake 3.28 or newer
+- C++20 compiler
+- GLFW, OpenGL, and Eigen3
+- Ninja (recommended)
+
+CMake fetches Dear ImGui, ImPlot, Catch2, toml++, and tl::expected.
 
 ```sh
 cmake -S . -B build -G Ninja
 cmake --build build
-```
-
-Run the application:
-
-```sh
 ./build/pendulum_app
 ```
 
-Run this command from the repository root because the application currently
-loads `config/default.toml` using a relative path.
+Run the application from the repository root because the default configuration
+path is currently relative to it.
 
-Run the tests:
+Run the tests with:
 
 ```sh
 ctest --test-dir build --output-on-failure
 ```
 
-## Notebook analysis
+## Notebook
 
-`notebooks/cart_pole_analysis.ipynb` contains the analysis workflow:
+[`notebooks/cart_pole_analysis.ipynb`](notebooks/cart_pole_analysis.ipynb)
+contains the mathematical workflow used by the C++ implementation:
 
-1. derive the nonlinear equations with Lagrange mechanics;
-2. construct the nonlinear input/output model;
-3. linearise it about the upright equilibrium;
-4. inspect open-loop eigenvalues and controllability;
-5. design state-feedback gains with pole placement and LQR;
-6. simulate the linear and nonlinear closed-loop systems;
-7. study the effect of different actuator-force limits;
-8. derive the partial feedback linearisation and energy-based swing-up law.
+- nonlinear model derivation and linearisation;
+- controllability and observability analysis;
+- pole-placement and LQR design;
+- actuator-saturation studies;
+- partial feedback linearisation and energy-based swing-up;
+- model discretisation and linear-observer design.
 
 The Python environment is managed with `uv`:
 
@@ -162,34 +111,27 @@ uv sync
 uv run jupyter lab
 ```
 
-The notebook is an analysis and design tool. The C++ code remains the definitive
-runtime simulator and controller implementation.
-
 ## Project layout
 
 ```text
-src/
-  cart_pole.*        Nonlinear model and numerical integration
-  config.*           TOML parsing, decoding, and validation
-  controller.*       Swing-up, LQR, and hybrid switching controllers
-  signals_buffer.*   Plot telemetry ring buffer
-  utils.*            Shared numerical utilities, including angle wrapping
-  main.cpp           Application, UI, simulation loop, and actuator limit
+config/default.toml          Runtime configuration
+notebooks/cart_pole_analysis.ipynb
 
-config/
-  default.toml       Default runtime configuration
+src/
+  cart_pole.*                Plant and sensor models
+  controller.*               Swing-up, LQR, and switching logic
+  observer.*                 Discrete linear state observer
+  config.*                   TOML parsing and validation
+  signals_buffer.*           Telemetry ring buffer
+  statistics.*               Online RMSE calculation
+  utils.*                    Numerical utilities
+  main.cpp                   Simulation loop and UI
 
 tests/
-  basic_test.cpp     Model and controller tests
-  config_test.cpp    Configuration parser and validator tests
-
-notebooks/
-  cart_pole_analysis.ipynb
+  basic_test.cpp             Model, controller, and statistics tests
+  observer_test.cpp          Sensor and observer tests
+  config_test.cpp            Configuration tests
 ```
 
-## Scope
-
-The project intentionally keeps its architecture flat. Abstractions such as a
-generic model, interchangeable integrators, controller hierarchies, observers,
-or multithreading should be introduced only when a concrete requirement makes
-them useful.
+The architecture intentionally remains specific to the cart-pole. New
+abstractions are introduced only when required by a concrete feature.
