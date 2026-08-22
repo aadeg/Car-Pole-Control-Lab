@@ -162,6 +162,12 @@ class ConfigValidator {
                path, reason);
     }
 
+    template <class T>
+    void ensure_equal(T lhs, T rhs, std::string_view path,
+                      std::string_view reason) {
+        ensure([&lhs, &rhs]() { return lhs == rhs; }, path, reason);
+    }
+
     [[nodiscard]] tl::expected<void, ConfigError> finish() const {
         if (error_) {
             return tl::unexpected(*error_);
@@ -250,7 +256,8 @@ ActuatorConfig reader_actuator_config(ConfigReader& reader) {
 CartPoleObserverParams read_observer_config(ConfigReader& reader) {
     Eigen::Matrix<double, 2, 4> C;
     C << 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0;
-    return {.A = reader.require_matrix<double, 4, 4>("observer.A"),
+    return {.dt = reader.require<double>("observer.dt"),
+            .A = reader.require_matrix<double, 4, 4>("observer.A"),
             .B = reader.require_matrix<double, 4, 1>("observer.B"),
             .C = C,
             .L = reader.require_matrix<double, 4, 2>("observer.L")};
@@ -390,6 +397,11 @@ tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     validator.ensure_positive(config.actuator.force_limit,
                               "actuator.force_limit",
                               "force limit must be positive");
+
+    // observer
+    validator.ensure_equal(
+        config.observer.dt, config.simulation.dt, "observer.dt",
+        "observer update step must be equal to the simulation step");
 
     return validator.finish();
 }
