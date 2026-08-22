@@ -5,6 +5,7 @@
 #include "cart_pole.hpp"
 
 struct CartPoleObserverParams {
+    double dt{};
     Eigen::Matrix<double, 4, 4> A;
     Eigen::Matrix<double, 4, 1> B;
     Eigen::Matrix<double, 2, 4> C;
