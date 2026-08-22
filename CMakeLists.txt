@@ -112,9 +112,11 @@ set_target_properties(pendulum_app PROPERTIES
 add_executable(pendulum_tests
     tests/basic_test.cpp
     tests/config_test.cpp
+    tests/observer_test.cpp
     src/cart_pole.cpp
     src/config.cpp
     src/controller.cpp
+    src/observer.cpp
     src/utils.cpp
     src/statistics.cpp
 )
