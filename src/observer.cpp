@@ -1,5 +1,7 @@
 #include "observer.hpp"
 
+#include <cmath>
+
 #include "utils.hpp"
 
 namespace {
@@ -43,3 +45,127 @@ void CartPoleObserver::reset(CartPoleState initial_state) {
 }
 
 const CartPoleState& CartPoleObserver::state() const noexcept { return state_; }
+
+CartPoleEKF::CartPoleEKF(CartPoleEKFParams params) : params_{params} {
+    H_ << 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0;
+}
+
+void CartPoleEKF::predict(double force) {
+    predict_update_state(force);
+    predict_update_covariance(force);
+}
+
+void CartPoleEKF::correct(const CartPoleMeasurement& measurement) {
+    // innovation
+    const Eigen::Vector2d y
+        = {measurement.x - state_.x, measurement.theta - state_.theta};
+
+    // innovation covariance
+    const Eigen::Matrix<double, 2, 2> S
+        = H_ * covariance_ * H_.transpose() + params_.R;
+
+    // Kalman gain
+    const Eigen::Matrix<double, 4, 2> K
+        = covariance_ * H_.transpose() * S.inverse();
+
+    // Update state estimate
+    const Eigen::Vector4d x = state_to_vec(state_) + K * y;
+    state_ = vec_to_state(x);
+
+    // Update covariance estimate
+    covariance_
+        = (CartPoleEKF::StateTransMatrix::Identity() - K * H_) * covariance_;
+}
+
+const CartPoleState& CartPoleEKF::state() const { return state_; }
+
+const CartPoleEKF::StateCovMatrix& CartPoleEKF::covariance() const {
+    return covariance_;
+}
+
+void CartPoleEKF::reset(CartPoleState initial_state) {
+    initial_state.theta = wrap_to_pi(initial_state.theta);
+    state_ = initial_state;
+}
+
+void CartPoleEKF::predict_update_state(double force) {
+    const double& M = params_.cart_pole.cart_mass;
+    const double& m = params_.cart_pole.pole_mass;
+    const double& l = params_.cart_pole.pole_length;
+    const double& g = params_.cart_pole.gravity;
+    const double& b = params_.cart_pole.cart_damping;
+    const double& dt = params_.dt;
+
+    const double u = force - b * state_.x_dot;
+
+    const double cth = std::cos(state_.theta);
+    const double sth = std::sin(state_.theta);
+    const double x_ddot
+        = (m * g * cth * sth - m * l * sth * state_.theta_dot * state_.theta_dot
+           + u)
+          / (M + m - m * cth * cth);
+    const double theta_ddot = (g * sth + x_ddot * cth) / l;
+
+    state_.x_dot += x_ddot * dt;
+    state_.x += state_.x_dot * dt;
+    state_.theta_dot += theta_ddot * dt;
+    state_.theta += state_.theta_dot * dt;
+};
+
+void CartPoleEKF::predict_update_covariance(double force) {
+    const double& M = params_.cart_pole.cart_mass;
+    const double& m = params_.cart_pole.pole_mass;
+    const double& l = params_.cart_pole.pole_length;
+    const double& g = params_.cart_pole.gravity;
+    const double& b = params_.cart_pole.cart_damping;
+    const double& dt = params_.dt;
+
+    const double sth = std::sin(state_.theta);
+    const double cth = std::cos(state_.theta);
+
+    const double Dth = state_.theta_dot;
+    const double Dx = state_.x_dot;
+
+    const double N
+        = m * g * cth * sth - m * l * sth * Dth * Dth + force - Dx * b;
+    const double D = (M + m * sth * sth);
+    const double DDx = N / D;
+    const double N_th
+        = (g - l * Dth * Dth) * cth * m;    // partial deriv of N wrt to theta
+    const double D_th = 2 * m * cth * sth;  // partial deriv of D wrt to theta
+
+    CartPoleEKF::StateTransMatrix Phi{CartPoleEKF::StateTransMatrix::Zero()};
+    // Row 1
+    Phi(0, 0) = 0.0;
+    Phi(0, 1) = 1;
+    Phi(0, 2) = 0.0;
+    Phi(0, 3) = 0.0;
+
+    // Row 2
+    Phi(1, 0) = 0.0;
+    Phi(1, 1) = -b / D;
+    Phi(1, 2) = -D_th * N / (D * D) + N_th / D;  // partial deriv of DDx = N/D
+    Phi(1, 3) = -2 * Dth * l * m * sth / D;
+
+    // Row 3
+    Phi(2, 0) = 0.0;
+    Phi(2, 1) = 0.0;
+    Phi(2, 2) = 0.0;
+    Phi(2, 3) = 1.0;
+
+    // Row 4
+    const double DDth_DDx = cth / l;
+    Phi(3, 0) = Phi(0, 0) * DDth_DDx;
+    Phi(3, 1) = Phi(0, 1) * DDth_DDx;
+    Phi(3, 2) = Phi(0, 2) * DDth_DDx + (g * cth - DDx * sth);
+    Phi(3, 3) = Phi(0, 3) * DDth_DDx;
+
+    covariance_ = CartPoleEKF::StateTransMatrix::Identity() + dt * Phi;
+};
+
+CartPoleEKF::ObsvMatrix CartPoleEKF::compute_osbv_matrix() const {
+    CartPoleEKF::ObsvMatrix H{CartPoleEKF::ObsvMatrix::Zero()};
+    H(0, 0) = 1.0;
+    H(1, 2) = 1.0;
+    return H;
+};

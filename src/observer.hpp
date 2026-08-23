@@ -24,3 +24,36 @@ class CartPoleObserver {
     CartPoleObserverParams params_{};
     CartPoleState state_{};
 };
+
+struct CartPoleEKFParams {
+    double dt{};
+    CartPoleParams cart_pole;
+    Eigen::Matrix<double, 4, 4> Q;
+    Eigen::Matrix<double, 2, 2> R;
+};
+
+class CartPoleEKF {
+   public:
+    using StateCovMatrix = Eigen::Matrix<double, 4, 4>;
+    using StateTransMatrix = Eigen::Matrix<double, 4, 4>;
+    using ObsvMatrix = Eigen::Matrix<double, 2, 4>;
+
+    explicit CartPoleEKF(CartPoleEKFParams params);
+
+    void predict(double force);
+    void correct(const CartPoleMeasurement& measurement);
+    void reset(CartPoleState initial_state);
+
+    [[nodiscard]] const CartPoleState& state() const;
+    [[nodiscard]] const StateCovMatrix& covariance() const;
+
+   private:
+    CartPoleEKFParams params_{};
+    CartPoleState state_{};
+    StateCovMatrix covariance_{};
+    ObsvMatrix H_{};
+
+    void predict_update_state(double force);
+    void predict_update_covariance(double force);
+    ObsvMatrix compute_osbv_matrix() const;
+};
