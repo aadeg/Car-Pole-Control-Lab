@@ -57,8 +57,8 @@ void CartPoleEKF::predict(double force) {
 
 void CartPoleEKF::correct(const CartPoleMeasurement& measurement) {
     // innovation
-    const Eigen::Vector2d y
-        = {measurement.x - state_.x, measurement.theta - state_.theta};
+    const Eigen::Vector2d y = {measurement.x - state_.x,
+                               wrap_to_pi(measurement.theta - state_.theta)};
 
     // innovation covariance
     const Eigen::Matrix<double, 2, 2> S
@@ -110,6 +110,7 @@ void CartPoleEKF::predict_update_state(double force) {
     state_.x += state_.x_dot * dt;
     state_.theta_dot += theta_ddot * dt;
     state_.theta += state_.theta_dot * dt;
+    state_.theta = wrap_to_pi(state_.theta);
 };
 
 void CartPoleEKF::predict_update_covariance(double force) {
