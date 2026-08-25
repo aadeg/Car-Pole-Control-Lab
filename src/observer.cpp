@@ -83,9 +83,11 @@ const CartPoleEKF::StateCovMatrix& CartPoleEKF::covariance() const {
     return covariance_;
 }
 
-void CartPoleEKF::reset(CartPoleState initial_state) {
+void CartPoleEKF::reset(CartPoleState initial_state,
+                        StateCovMatrix initial_covariance) {
     initial_state.theta = wrap_to_pi(initial_state.theta);
     state_ = initial_state;
+    covariance_ = std::move(initial_covariance);
 }
 
 void CartPoleEKF::predict_update_state(double force) {
