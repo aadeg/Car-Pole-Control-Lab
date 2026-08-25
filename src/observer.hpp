@@ -42,7 +42,7 @@ class CartPoleEKF {
 
     void predict(double force);
     void correct(const CartPoleMeasurement& measurement);
-    void reset(CartPoleState initial_state);
+    void reset(CartPoleState initial_state, StateCovMatrix initial_covariance);
 
     [[nodiscard]] const CartPoleState& state() const;
     [[nodiscard]] const StateCovMatrix& covariance() const;
