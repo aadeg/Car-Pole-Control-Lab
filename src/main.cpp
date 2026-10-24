@@ -70,7 +70,7 @@ struct Statistics {
         RMSEStatistic x_dot_rmse;
         RMSEStatistic theta_rmse;
         RMSEStatistic theta_dot_rmse;
-    } obsv;
+    } ekf;
 };
 
 GLFWwindow* setup_glfw();
@@ -336,10 +336,10 @@ app.ekf.reset(app.obsv_initial_state,
 }
 
 void reset_statistics(Statistics& statistics) {
-    statistics.obsv.x_rmse.reset();
-    statistics.obsv.x_dot_rmse.reset();
-    statistics.obsv.theta_rmse.reset();
-    statistics.obsv.theta_dot_rmse.reset();
+    statistics.ekf.x_rmse.reset();
+    statistics.ekf.x_dot_rmse.reset();
+    statistics.ekf.theta_rmse.reset();
+    statistics.ekf.theta_dot_rmse.reset();
 }
 
 void render_controls(ApplicationState& app, SimState& sim,
@@ -394,11 +394,11 @@ void render_controls(ApplicationState& app, SimState& sim,
 
         ImGui::Separator();
         ImGui::Text("observer");
-        ImGui::Text("RMSE x      %8.3f m", statistics.obsv.x_rmse.get());
-        ImGui::Text("RMSE x_dot  %8.3f m/s", statistics.obsv.x_dot_rmse.get());
-        ImGui::Text("RMSE th     %8.3f rad", statistics.obsv.theta_rmse.get());
+        ImGui::Text("RMSE x      %8.3f m", statistics.ekf.x_rmse.get());
+        ImGui::Text("RMSE x_dot  %8.3f m/s", statistics.ekf.x_dot_rmse.get());
+        ImGui::Text("RMSE th     %8.3f rad", statistics.ekf.theta_rmse.get());
         ImGui::Text("RMSE th_dot %8.3f rad/s",
-                    statistics.obsv.theta_dot_rmse.get());
+                    statistics.ekf.theta_dot_rmse.get());
 
         ImGui::Separator();
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
@@ -821,10 +821,10 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
          .cart_acc_target = static_cast<float>(app.ctrl_result.cart_acc_target),
          .x_meas = static_cast<float>(app.measurement.x),
          .theta_meas = static_cast<float>(wrap_to_pi(app.measurement.theta)),
-         .x_obs = static_cast<float>(app.obsv.state().x),
-         .x_dot_obs = static_cast<float>(app.obsv.state().x_dot),
-         .theta_obs = static_cast<float>(wrap_to_pi(app.obsv.state().theta)),
-         .theta_dot_obs = static_cast<float>(app.obsv.state().theta_dot)});
+         .x_obs = static_cast<float>(app.ekf.state().x),
+         .x_dot_obs = static_cast<float>(app.ekf.state().x_dot),
+         .theta_obs = static_cast<float>(wrap_to_pi(app.ekf.state().theta)),
+         .theta_dot_obs = static_cast<float>(app.ekf.state().theta_dot)});
 }
 
 int telemetry_buffer_size(const TelemetryConfig& config) {
@@ -843,11 +843,11 @@ const char* controller_mode_to_str(ControllerMode mode) {
 }
 
 void update_statistics(const ApplicationState& app, Statistics& statistics) {
-    statistics.obsv.x_rmse.update(app.cart_pole.state().x - app.obsv.state().x);
-    statistics.obsv.x_dot_rmse.update(app.cart_pole.state().x_dot
-                                      - app.obsv.state().x_dot);
-    statistics.obsv.theta_rmse.update(
-        wrap_to_pi(app.cart_pole.state().theta - app.obsv.state().theta));
-    statistics.obsv.theta_dot_rmse.update(app.cart_pole.state().theta_dot
-                                          - app.obsv.state().theta_dot);
+    statistics.ekf.x_rmse.update(app.cart_pole.state().x - app.ekf.state().x);
+    statistics.ekf.x_dot_rmse.update(app.cart_pole.state().x_dot
+                                     - app.ekf.state().x_dot);
+    statistics.ekf.theta_rmse.update(
+        wrap_to_pi(app.cart_pole.state().theta - app.ekf.state().theta));
+    statistics.ekf.theta_dot_rmse.update(app.cart_pole.state().theta_dot
+                                         - app.ekf.state().theta_dot);
 }
