@@ -32,6 +32,11 @@ struct CartPoleEKFParams {
     Eigen::Matrix<double, 2, 2> R;
 };
 
+struct CartPoleEKFInitialState {
+    CartPoleState state;
+    Eigen::Matrix<double, 4, 4> covariance;
+};
+
 class CartPoleEKF {
    public:
     using StateCovMatrix = Eigen::Matrix<double, 4, 4>;
@@ -42,7 +47,7 @@ class CartPoleEKF {
 
     void predict(double force);
     void correct(const CartPoleMeasurement& measurement);
-    void reset(CartPoleState initial_state, StateCovMatrix initial_covariance);
+    void reset(CartPoleEKFInitialState initial_state);
 
     [[nodiscard]] const CartPoleState& state() const;
     [[nodiscard]] const StateCovMatrix& covariance() const;

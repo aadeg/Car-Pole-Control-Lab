@@ -33,6 +33,8 @@ struct AppConfig {
     CartPoleObserverParams observer;
     CartPoleState observer_initial_state;
     CartPoleSensorParams sensor;
+    CartPoleEKFParams ekf;
+    CartPoleEKFInitialState ekf_initial_state;
 };
 
 enum class ConfigErrorType {
