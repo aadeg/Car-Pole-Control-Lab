@@ -2,6 +2,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <numbers>
 
 #include "cart_pole.hpp"
 #include "controller.hpp"
@@ -37,6 +38,19 @@ CartPoleController make_controller() {
                     .capture_force_fraction = 0.5,
                     .release_angle = 0.4,
                     .release_angular_velocity = 1.0}}};
+}
+
+CartPoleEKFParams make_ekf_params() {
+    return {
+        .dt = 1e-3,
+        .cart_pole{.cart_mass = 1.0,
+                   .pole_mass = 0.1,
+                   .pole_length = 0.5,
+                   .gravity = 9.81,
+                   .cart_damping = 0.0},
+        .Q = 1e-2 * Eigen::Matrix4d::Identity(),
+        .R = Eigen::Matrix2d::Identity(),
+    };
 }
 
 }  // namespace
@@ -83,6 +97,79 @@ TEST_CASE("cart-pole observer converges without measurement noise",
     CHECK(observer.state().x_dot == Catch::Approx(0.0).margin(1e-5));
     CHECK(observer.state().theta == Catch::Approx(0.0).margin(1e-5));
     CHECK(observer.state().theta_dot == Catch::Approx(0.0).margin(1e-5));
+}
+
+TEST_CASE("EKF reset restores state and covariance", "[ekf]") {
+    CartPoleEKF ekf{make_ekf_params()};
+    CartPoleEKF::StateCovMatrix initial_covariance
+        = CartPoleEKF::StateCovMatrix::Zero();
+    initial_covariance.diagonal() << 1.0, 2.0, 3.0, 4.0;
+
+    ekf.reset({.state{.x = 0.5,
+                      .x_dot = -0.4,
+                      .theta = std::numbers::pi + 0.2,
+                      .theta_dot = 0.3},
+               .covariance = initial_covariance});
+
+    CHECK(ekf.state().x == Catch::Approx(0.5));
+    CHECK(ekf.state().x_dot == Catch::Approx(-0.4));
+    CHECK(ekf.state().theta
+          == Catch::Approx(-std::numbers::pi + 0.2));
+    CHECK(ekf.state().theta_dot == Catch::Approx(0.3));
+    CHECK(ekf.covariance().isApprox(initial_covariance));
+}
+
+TEST_CASE("EKF prediction propagates state and covariance", "[ekf]") {
+    const CartPoleEKFParams params = make_ekf_params();
+    CartPoleEKF ekf{params};
+    const CartPoleEKF::StateCovMatrix initial_covariance
+        = 2.0 * CartPoleEKF::StateCovMatrix::Identity();
+    ekf.reset({.state{}, .covariance = initial_covariance});
+
+    CartPoleEKF::StateTransMatrix phi
+        = CartPoleEKF::StateTransMatrix::Zero();
+    phi(0, 1) = 1.0;
+    phi(1, 2) = params.cart_pole.pole_mass * params.cart_pole.gravity
+                / params.cart_pole.cart_mass;
+    phi(2, 3) = 1.0;
+    phi(3, 2) = (params.cart_pole.gravity + phi(1, 2))
+                / params.cart_pole.pole_length;
+    const CartPoleEKF::StateTransMatrix transition
+        = CartPoleEKF::StateTransMatrix::Identity() + params.dt * phi;
+    const CartPoleEKF::StateCovMatrix expected_covariance
+        = transition * initial_covariance * transition.transpose() + params.Q;
+
+    ekf.predict(0.0);
+
+    CHECK(ekf.state().x == Catch::Approx(0.0));
+    CHECK(ekf.state().x_dot == Catch::Approx(0.0));
+    CHECK(ekf.state().theta == Catch::Approx(0.0));
+    CHECK(ekf.state().theta_dot == Catch::Approx(0.0));
+    CHECK(ekf.covariance().isApprox(expected_covariance, 1e-12));
+}
+
+TEST_CASE("EKF correction uses the wrapped angle innovation", "[ekf]") {
+    CartPoleEKF ekf{make_ekf_params()};
+    ekf.reset({.state{.x = 1.0,
+                      .x_dot = 0.4,
+                      .theta = 3.0,
+                      .theta_dot = -0.2},
+               .covariance = CartPoleEKF::StateCovMatrix::Identity()});
+    const CartPoleMeasurement measurement{.x = 0.0, .theta = -3.1};
+    const double wrapped_angle_innovation = 2.0 * std::numbers::pi - 6.1;
+    CartPoleEKF::StateCovMatrix expected_covariance
+        = CartPoleEKF::StateCovMatrix::Identity();
+    expected_covariance(0, 0) = 0.5;
+    expected_covariance(2, 2) = 0.5;
+
+    ekf.correct(measurement);
+
+    CHECK(ekf.state().x == Catch::Approx(0.5));
+    CHECK(ekf.state().x_dot == Catch::Approx(0.4));
+    CHECK(ekf.state().theta
+          == Catch::Approx(3.0 + 0.5 * wrapped_angle_innovation));
+    CHECK(ekf.state().theta_dot == Catch::Approx(-0.2));
+    CHECK(ekf.covariance().isApprox(expected_covariance, 1e-12));
 }
 
 TEST_CASE("stabilizer uses the estimated state", "[cart_pole_controller]") {
