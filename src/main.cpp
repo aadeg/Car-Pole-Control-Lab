@@ -48,6 +48,7 @@ struct TelemetryState {
 struct ApplicationState {
     const CartPoleState cart_initial_state;
     const CartPoleState obsv_initial_state;
+    const CartPoleEKFInitialState ekf_initial_state;
     CartPole cart_pole;
     CartPoleSensor sensor;
     CartPoleMeasurement measurement;
@@ -139,19 +140,16 @@ int main() {
     // Setup Dear ImGui context
     setup_imgui(window);
 
-    // Application state
-    CartPoleEKFParams ekf_params{.dt = 0.001,
-                                 .cart_pole = config->plant_params,
-                                 .Q{0.01 * Eigen::Matrix4d::Identity()},
-                                 .R{0.5 * Eigen::Matrix2d::Identity()}};
+    // Application stateß
     ApplicationState app{
         .cart_initial_state = config->plant_initial_state,
         .obsv_initial_state = config->observer_initial_state,
+        .ekf_initial_state = config->ekf_initial_state,
         .cart_pole = CartPole{config->plant_params},
         .sensor{config->sensor},
         .ctrl{config->controller},
         .obsv{config->observer},
-        .ekf{ekf_params},
+        .ekf{config->ekf},
         .force_limit = static_cast<float>(config->actuator.force_limit),
         .manual_force = 0.0,
         .enable_ctrl = true};
@@ -331,8 +329,7 @@ void reset_state(ApplicationState& app) {
     app.ctrl.reset();
     app.cart_pole.reset(app.cart_initial_state);
     app.obsv.reset(app.obsv_initial_state);
-    app.ekf.reset(app.obsv_initial_state,
-                  0.1 * CartPoleEKF::StateCovMatrix::Identity());
+    app.ekf.reset(app.ekf_initial_state);
 }
 
 void reset_statistics(Statistics& statistics) {

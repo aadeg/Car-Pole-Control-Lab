@@ -280,6 +280,29 @@ CartPoleSensorParams read_sensor_config(ConfigReader& reader) {
         .angle_noise_std = reader.require<double>("sensor.angle_noise_std")};
 }
 
+CartPoleEKFParams read_ekf_config(ConfigReader& reader) {
+    return {
+        .dt = reader.require<double>("ekf.dt"),
+        .cart_pole.cart_damping = reader.require<double>("ekf.cart_damping"),
+        .cart_pole.cart_mass = reader.require<double>("ekf.cart_mass"),
+        .cart_pole.pole_mass = reader.require<double>("ekf.pole_mass"),
+        .cart_pole.pole_length = reader.require<double>("ekf.pole_length"),
+        .cart_pole.gravity = reader.require<double>("ekf.gravity"),
+        .Q = reader.require_matrix<double, 4, 4>("ekf.Q"),
+        .R = reader.require_matrix<double, 2, 2>("ekf.R"),
+    };
+}
+
+CartPoleEKFInitialState read_ekf_initial_state_config(ConfigReader& reader) {
+    return {.state.x = reader.require<double>("ekf.initial_state.x"),
+            .state.x_dot = reader.require<double>("ekf.initial_state.x_dot"),
+            .state.theta = reader.require<double>("ekf.initial_state.theta"),
+            .state.theta_dot
+            = reader.require<double>("ekf.initial_state.theta_dot"),
+            .covariance
+            = reader.require_matrix<double, 4, 4>("ekf.initial_state.P0")};
+}
+
 tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
     ConfigReader reader(tbl);
 
@@ -292,7 +315,9 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
         .actuator = reader_actuator_config(reader),
         .observer = read_observer_config(reader),
         .observer_initial_state = read_obsv_initial_state_config(reader),
-        .sensor = read_sensor_config(reader)};
+        .sensor = read_sensor_config(reader),
+        .ekf = read_ekf_config(reader),
+        .ekf_initial_state = read_ekf_initial_state_config(reader)};
 
     if (auto res = reader.finish(); !res) {
         return tl::unexpected(res.error());

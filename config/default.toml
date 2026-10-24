@@ -74,3 +74,34 @@ x = 0.5
 x_dot = -1.0
 theta = 0.1
 theta_dot = 2.0
+
+[ekf]
+dt = 0.001
+cart_mass = 1.0     # [kg]
+pole_mass = 0.1     # [kg]
+pole_length = 0.5   # [m]
+gravity = 9.81      # [m/s^2]
+cart_damping = 0.0  # [N/(m/s)]
+Q = [
+    [1e-02, 0, 0, 0],
+    [0, 1e-02, 0, 0],
+    [0, 0, 1e-02, 0],
+    [0, 0, 0, 1e-02]
+]
+R = [
+    [5e-01, 0],
+    [0, 5e-01]
+]
+
+
+[ekf.initial_state]
+x = 0.5
+x_dot = -1.0
+theta = 0.1
+theta_dot = 2.0
+P0 = [
+    [1e-01, 0, 0, 0],
+    [0, 1e-01, 0, 0],
+    [0, 0, 1e-01, 0],
+    [0, 0, 0, 1e-01]
+]
