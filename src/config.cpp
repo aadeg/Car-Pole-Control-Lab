@@ -1,6 +1,7 @@
 #include "config.hpp"
 
 #include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
 #include <iostream>
 #include <numbers>
 #include <sstream>
@@ -166,6 +167,62 @@ class ConfigValidator {
     void ensure_equal(T lhs, T rhs, std::string_view path,
                       std::string_view reason) {
         ensure([&lhs, &rhs]() { return lhs == rhs; }, path, reason);
+    }
+
+    template <class T>
+    void ensure_pos_semidef_matrix(const T& matrix, std::string_view path,
+                                   std::string_view reason) {
+        ensure(
+            [&matrix] {
+                // check if is symmetric
+                if (!matrix.isApprox(matrix.transpose())) {
+                    return false;
+                }
+
+                // computing eigenvalues
+                Eigen::SelfAdjointEigenSolver<T> solver(matrix);
+                if (solver.info() != Eigen::Success) {
+                    return false;
+                }
+
+                // eigenvalues are sorted in increasing order
+                // so we check only the first eigenvalue
+                const auto min_eigval = solver.eigenvalues()[0];
+                static constexpr double tolerance = 1e-12;
+                if (min_eigval < -tolerance) {
+                    return false;
+                }
+                return true;
+            },
+            path, reason);
+    }
+
+    template <class T>
+    void ensure_pos_def_matrix(const T& matrix, std::string_view path,
+                               std::string_view reason) {
+        ensure(
+            [&matrix] {
+                // check if is symmetric
+                if (!matrix.isApprox(matrix.transpose())) {
+                    return false;
+                }
+
+                // computing eigenvalues
+                Eigen::SelfAdjointEigenSolver<T> solver(matrix);
+                if (solver.info() != Eigen::Success) {
+                    return false;
+                }
+
+                // eigenvalues are sorted in increasing order
+                // so we check only the first eigenvalue
+                const auto min_eigval = solver.eigenvalues()[0];
+                static constexpr double tolerance = 1e-12;
+                if (min_eigval <= tolerance) {
+                    return false;
+                }
+                return true;
+            },
+            path, reason);
     }
 
     [[nodiscard]] tl::expected<void, ConfigError> finish() const {
@@ -421,6 +478,32 @@ void validate_sensor_config(const AppConfig& config,
                                   "angle noise std must be non negative");
 }
 
+void validate_ekf_config(const AppConfig& config, ConfigValidator& validator) {
+    validator.ensure_positive(config.ekf.dt, "ekf.dt",
+                              "ekf step must be positive");
+    validator.ensure_equal(
+        config.ekf.dt, config.simulation.dt, "ekf.dt",
+        "ekf update step must be equal to the simulation step");
+    validator.ensure_non_negative(config.ekf.cart_pole.cart_damping,
+                                  "ekf.cart_damping",
+                                  "cart damping must be non negative");
+    validator.ensure_positive(config.ekf.cart_pole.cart_mass, "ekf.cart_mass",
+                              "cart mass must be positive");
+    validator.ensure_positive(config.ekf.cart_pole.pole_mass, "ekf.pole_mass",
+                              "pole mass must be positive");
+    validator.ensure_positive(config.ekf.cart_pole.pole_length,
+                              "ekf.pole_length",
+                              "pole length must be positive");
+    validator.ensure_positive(config.ekf.cart_pole.gravity, "ekf.gravity",
+                              "gravity must be positive");
+    validator.ensure_pos_semidef_matrix(
+        config.ekf.Q, "ekf.Q",
+        "process noise covariance matrix Q must be positive semi-definite");
+    validator.ensure_pos_def_matrix(config.ekf.R, "ekf.R",
+                                    "measurements noise covariance matrix "
+                                    "R must be positive semi-definite");
+}
+
 tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     ConfigValidator validator;
 
@@ -449,6 +532,15 @@ tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
 
     // sensor
     validate_sensor_config(config, validator);
+
+    // EKF
+    validate_ekf_config(config, validator);
+
+    // EKF initial state
+    validator.ensure_pos_semidef_matrix(
+        config.ekf_initial_state.covariance, "ekf.initial_state.P0",
+        "initial state-estimate covariance matrix "
+        "P0 must be positive semi-definite");
 
     return validator.finish();
 }

@@ -89,6 +89,36 @@ x = 0.5
 x_dot = -1.0
 theta = 0.1
 theta_dot = 2.0
+
+[ekf]
+dt = 0.001
+cart_mass = 1.2
+pole_mass = 0.12
+pole_length = 0.6
+gravity = 9.7
+cart_damping = 0.05
+Q = [
+    [1e-2, 0, 0, 0],
+    [0, 1e-2, 0, 0],
+    [0, 0, 1e-2, 0],
+    [0, 0, 0, 0]
+]
+R = [
+    [5e-1, 0],
+    [0, 4e-1]
+]
+
+[ekf.initial_state]
+x = 0.4
+x_dot = -0.8
+theta = 3.1
+theta_dot = 0.2
+P0 = [
+    [1e-1, 0, 0, 0],
+    [0, 1e-1, 0, 0],
+    [0, 0, 1e-1, 0],
+    [0, 0, 0, 0]
+]
 )toml";
 }
 
@@ -97,6 +127,18 @@ std::string replace_once(std::string input, std::string_view old_value,
     const auto position = input.find(old_value);
     REQUIRE(position != std::string::npos);
     input.replace(position, old_value.size(), new_value);
+    return input;
+}
+
+std::string replace_once_after(std::string input, std::string_view anchor,
+                               std::string_view old_value,
+                               std::string_view new_value) {
+    const auto anchor_position = input.find(anchor);
+    REQUIRE(anchor_position != std::string::npos);
+
+    const auto value_position = input.find(old_value, anchor_position);
+    REQUIRE(value_position != std::string::npos);
+    input.replace(value_position, old_value.size(), new_value);
     return input;
 }
 
@@ -154,6 +196,24 @@ TEST_CASE("configuration parser decodes a valid file", "[config]") {
     CHECK(result->controller.switching.release_angle
           == Catch::Approx(45.0 * std::numbers::pi / 180.0));
     CHECK(result->actuator.force_limit == Catch::Approx(5.0));
+    CHECK(result->ekf.dt == Catch::Approx(0.001));
+    CHECK(result->ekf.cart_pole.cart_mass == Catch::Approx(1.2));
+    CHECK(result->ekf.cart_pole.pole_mass == Catch::Approx(0.12));
+    CHECK(result->ekf.cart_pole.pole_length == Catch::Approx(0.6));
+    CHECK(result->ekf.cart_pole.gravity == Catch::Approx(9.7));
+    CHECK(result->ekf.cart_pole.cart_damping == Catch::Approx(0.05));
+    CHECK(result->ekf.Q(0, 0) == Catch::Approx(1e-2));
+    CHECK(result->ekf.Q(3, 3) == Catch::Approx(0.0));
+    CHECK(result->ekf.R(0, 0) == Catch::Approx(5e-1));
+    CHECK(result->ekf.R(1, 1) == Catch::Approx(4e-1));
+    CHECK(result->ekf_initial_state.state.x == Catch::Approx(0.4));
+    CHECK(result->ekf_initial_state.state.x_dot == Catch::Approx(-0.8));
+    CHECK(result->ekf_initial_state.state.theta == Catch::Approx(3.1));
+    CHECK(result->ekf_initial_state.state.theta_dot == Catch::Approx(0.2));
+    CHECK(result->ekf_initial_state.covariance(0, 0)
+          == Catch::Approx(1e-1));
+    CHECK(result->ekf_initial_state.covariance(3, 3)
+          == Catch::Approx(0.0));
 }
 
 TEST_CASE("configuration parser reports syntax errors", "[config]") {
@@ -292,4 +352,74 @@ TEST_CASE("configuration validator rejects a non-positive force limit",
     REQUIRE_FALSE(result);
     CHECK(result.error().category == ConfigErrorType::InvalidValue);
     CHECK(result.error().path == "actuator.force_limit");
+}
+
+TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") {
+    SECTION("EKF step is not positive") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf]", "dt = 0.001", "dt = 0.0");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.dt");
+    }
+
+    SECTION("EKF step differs from simulation step") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf]", "dt = 0.001", "dt = 0.002");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.dt");
+    }
+
+    SECTION("EKF physical parameter is not positive") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf]", "pole_length = 0.6", "pole_length = 0.0");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.pole_length");
+    }
+
+    SECTION("process covariance is not positive semidefinite") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf]", "[1e-2, 0, 0, 0]",
+            "[-1e-2, 0, 0, 0]");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.Q");
+    }
+
+    SECTION("measurement covariance is not positive definite") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf]", "[0, 4e-1]", "[0, 0]");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.R");
+    }
+
+    SECTION("initial covariance is not symmetric") {
+        const auto contents = replace_once_after(
+            valid_config(), "[ekf.initial_state]", "[0, 1e-1, 0, 0]",
+            "[1e-2, 1e-1, 0, 0]");
+
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.initial_state.P0");
+    }
 }
