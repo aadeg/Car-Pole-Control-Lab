@@ -54,6 +54,7 @@ struct ApplicationState {
     CartPoleController ctrl;
     ControlResult ctrl_result;
     CartPoleObserver obsv;
+    CartPoleEKF ekf;
     double force_command{0.0};
     double force_applied{0.0};
 
@@ -139,6 +140,10 @@ int main() {
     setup_imgui(window);
 
     // Application state
+    CartPoleEKFParams ekf_params{.dt = 0.001,
+                                 .cart_pole = config->plant_params,
+                                 .Q{0.01 * Eigen::Matrix4d::Identity()},
+                                 .R{0.5 * Eigen::Matrix2d::Identity()}};
     ApplicationState app{
         .cart_initial_state = config->plant_initial_state,
         .obsv_initial_state = config->observer_initial_state,
@@ -146,6 +151,7 @@ int main() {
         .sensor{config->sensor},
         .ctrl{config->controller},
         .obsv{config->observer},
+        .ekf{ekf_params},
         .force_limit = static_cast<float>(config->actuator.force_limit),
         .manual_force = 0.0,
         .enable_ctrl = true};
@@ -282,8 +288,9 @@ bool sim_step(
             sim.time += sim.sim_dt;
 
             app.measurement = app.sensor.measure(app.cart_pole.state());
+            app.ekf.correct(app.measurement);
             app.ctrl_result
-                = app.ctrl.compute(app.cart_pole.state(), app.obsv.state(),
+                = app.ctrl.compute(app.cart_pole.state(), app.ekf.state(),
                                    app.x_ref, app.force_limit);
             app.force_command = app.ctrl_result.force;
 
@@ -302,6 +309,7 @@ bool sim_step(
             } else {
                 app.obsv.reset(app.cart_pole.state());
             }
+            app.ekf.predict(app.force_applied);
 
             app.cart_pole.step(app.force_applied, sim.sim_dt);
             sim.accumulator -= sim.sim_dt;
@@ -323,6 +331,8 @@ void reset_state(ApplicationState& app) {
     app.ctrl.reset();
     app.cart_pole.reset(app.cart_initial_state);
     app.obsv.reset(app.obsv_initial_state);
+app.ekf.reset(app.obsv_initial_state,
+                  0.1 * CartPoleEKF::StateCovMatrix::Identity());
 }
 
 void reset_statistics(Statistics& statistics) {
