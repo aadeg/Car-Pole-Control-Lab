@@ -87,11 +87,9 @@ TEST_CASE("cart-pole observer converges without measurement noise",
 
 TEST_CASE("stabilizer uses the estimated state", "[cart_pole_controller]") {
     auto controller = make_controller();
-    const CartPoleState real_state{};
     const CartPoleState estimated_state{.x = 0.5};
 
-    const auto result
-        = controller.compute(real_state, estimated_state, 0.0, 10.0);
+    const auto result = controller.compute(estimated_state, 0.0, 10.0);
 
     REQUIRE(result.mode == ControllerMode::Stabilize);
     CHECK(result.force == Catch::Approx(-1.0));

@@ -288,8 +288,7 @@ bool sim_step(
             app.measurement = app.sensor.measure(app.cart_pole.state());
             app.ekf.correct(app.measurement);
             app.ctrl_result
-                = app.ctrl.compute(app.cart_pole.state(), app.ekf.state(),
-                                   app.x_ref, app.force_limit);
+                = app.ctrl.compute(app.ekf.state(), app.x_ref, app.force_limit);
             app.force_command = app.ctrl_result.force;
 
             if (!app.enable_ctrl) {

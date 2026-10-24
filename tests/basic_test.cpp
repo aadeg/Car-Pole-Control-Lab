@@ -243,7 +243,7 @@ TEST_CASE("cart pole controller captures only inside the capture region",
         const CartPoleState state{
             .x = 0.5, .x_dot = 0.0, .theta = 0.1, .theta_dot = 0.2};
 
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::Stabilize);
         REQUIRE(ctrl.get_mode() == ControllerMode::Stabilize);
@@ -255,7 +255,7 @@ TEST_CASE("cart pole controller captures only inside the capture region",
         const CartPoleState state{
             .x = 0.0, .x_dot = 0.0, .theta = 0.21, .theta_dot = 0.0};
 
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::SwingUp);
     }
@@ -265,7 +265,7 @@ TEST_CASE("cart pole controller captures only inside the capture region",
         const CartPoleState state{
             .x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.51};
 
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::SwingUp);
     }
@@ -275,7 +275,7 @@ TEST_CASE("cart pole controller captures only inside the capture region",
         const CartPoleState state{
             .x = 3.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 0.0};
 
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::SwingUp);
     }
@@ -287,7 +287,7 @@ TEST_CASE("cart pole controller captures only inside the capture region",
                                   .theta = 2.0 * std::numbers::pi + 0.1,
                                   .theta_dot = 0.0};
 
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::Stabilize);
     }
@@ -300,36 +300,36 @@ TEST_CASE("cart pole controller applies hysteresis before releasing",
 
     SECTION("stays in stabilize mode between capture and release bounds") {
         auto ctrl = make_cart_pole_controller();
-        REQUIRE(ctrl.compute({}, {}, x_ref, force_limit).mode
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
                 == ControllerMode::Stabilize);
 
         const CartPoleState state{
             .x = 0.0, .x_dot = 0.0, .theta = 0.3, .theta_dot = 0.75};
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::Stabilize);
     }
 
     SECTION("releases when the pole angle exceeds the release bound") {
         auto ctrl = make_cart_pole_controller();
-        REQUIRE(ctrl.compute({}, {}, x_ref, force_limit).mode
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
                 == ControllerMode::Stabilize);
 
         const CartPoleState state{
             .x = 0.0, .x_dot = 0.0, .theta = 0.41, .theta_dot = 0.0};
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::SwingUp);
     }
 
     SECTION("releases when angular velocity exceeds the release bound") {
         auto ctrl = make_cart_pole_controller();
-        REQUIRE(ctrl.compute({}, {}, x_ref, force_limit).mode
+        REQUIRE(ctrl.compute({}, x_ref, force_limit).mode
                 == ControllerMode::Stabilize);
 
         const CartPoleState state{
             .x = 0.0, .x_dot = 0.0, .theta = 0.0, .theta_dot = 1.01};
-        const auto result = ctrl.compute(state, state, x_ref, force_limit);
+        const auto result = ctrl.compute(state, x_ref, force_limit);
 
         REQUIRE(result.mode == ControllerMode::SwingUp);
     }
@@ -338,7 +338,7 @@ TEST_CASE("cart pole controller applies hysteresis before releasing",
 TEST_CASE("cart pole controller reset restores swing-up mode",
           "[cart_pole_controller]") {
     auto ctrl = make_cart_pole_controller();
-    REQUIRE(ctrl.compute({}, {}, 0.0, 10.0).mode == ControllerMode::Stabilize);
+    REQUIRE(ctrl.compute({}, 0.0, 10.0).mode == ControllerMode::Stabilize);
 
     ctrl.reset();
 
