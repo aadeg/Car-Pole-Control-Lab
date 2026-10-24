@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "cart_pole.hpp"
 #include "utils.hpp"
 
 namespace {
@@ -51,8 +52,9 @@ CartPoleEKF::CartPoleEKF(CartPoleEKFParams params) : params_{params} {
 }
 
 void CartPoleEKF::predict(double force) {
-    predict_update_state(force);
-    predict_update_covariance(force);
+    CartPoleState new_state = predict_update_state(force);
+    covariance_ = predict_update_covariance(force);
+    state_ = new_state;
 }
 
 void CartPoleEKF::correct(const CartPoleMeasurement& measurement) {
@@ -90,7 +92,7 @@ void CartPoleEKF::reset(CartPoleState initial_state,
     covariance_ = std::move(initial_covariance);
 }
 
-void CartPoleEKF::predict_update_state(double force) {
+CartPoleState CartPoleEKF::predict_update_state(double force) const {
     const double& M = params_.cart_pole.cart_mass;
     const double& m = params_.cart_pole.pole_mass;
     const double& l = params_.cart_pole.pole_length;
@@ -108,14 +110,17 @@ void CartPoleEKF::predict_update_state(double force) {
           / (M + m - m * cth * cth);
     const double theta_ddot = (g * sth + x_ddot * cth) / l;
 
-    state_.x_dot += x_ddot * dt;
-    state_.x += state_.x_dot * dt;
-    state_.theta_dot += theta_ddot * dt;
-    state_.theta += state_.theta_dot * dt;
-    state_.theta = wrap_to_pi(state_.theta);
+    CartPoleState new_state{state_};
+    new_state.x_dot += x_ddot * dt;
+    new_state.x += new_state.x_dot * dt;
+    new_state.theta_dot += theta_ddot * dt;
+    new_state.theta += new_state.theta_dot * dt;
+    new_state.theta = wrap_to_pi(new_state.theta);
+    return new_state;
 };
 
-void CartPoleEKF::predict_update_covariance(double force) {
+CartPoleEKF::StateCovMatrix CartPoleEKF::predict_update_covariance(
+    double force) const {
     const double& M = params_.cart_pole.cart_mass;
     const double& m = params_.cart_pole.pole_mass;
     const double& l = params_.cart_pole.pole_length;
@@ -134,7 +139,8 @@ void CartPoleEKF::predict_update_covariance(double force) {
     const double D = (M + m * sth * sth);
     const double DDx = N / D;
     const double N_th
-        = (g - l * Dth * Dth) * cth * m;    // partial deriv of N wrt to theta
+        = m * g * (cth * cth - sth * sth)
+          - m * l * cth * Dth * Dth;        // partial deriv of N wrt to theta
     const double D_th = 2 * m * cth * sth;  // partial deriv of D wrt to theta
 
     CartPoleEKF::StateTransMatrix Phi{CartPoleEKF::StateTransMatrix::Zero()};
@@ -158,12 +164,15 @@ void CartPoleEKF::predict_update_covariance(double force) {
 
     // Row 4
     const double DDth_DDx = cth / l;
-    Phi(3, 0) = Phi(0, 0) * DDth_DDx;
-    Phi(3, 1) = Phi(0, 1) * DDth_DDx;
-    Phi(3, 2) = Phi(0, 2) * DDth_DDx + (g * cth - DDx * sth);
-    Phi(3, 3) = Phi(0, 3) * DDth_DDx;
+    Phi(3, 0) = Phi(1, 0) * DDth_DDx;
+    Phi(3, 1) = Phi(1, 1) * DDth_DDx;
+    Phi(3, 2) = Phi(1, 2) * DDth_DDx + (g * cth - DDx * sth) / l;
+    Phi(3, 3) = Phi(1, 3) * DDth_DDx;
 
-    covariance_ = CartPoleEKF::StateTransMatrix::Identity() + dt * Phi;
+    const CartPoleEKF::StateTransMatrix F
+        = CartPoleEKF::StateTransMatrix::Identity() + dt * Phi;
+
+    return F * covariance_ * F.transpose() + params_.Q;
 };
 
 CartPoleEKF::ObsvMatrix CartPoleEKF::compute_osbv_matrix() const {
