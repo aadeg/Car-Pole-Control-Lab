@@ -63,33 +63,6 @@ release_angular_velocity = 2.0
 [actuator]
 force_limit = 5.0
 
-[observer]
-dt = 0.001
-A = [
-    [1.00000000e+00, 1.00000000e-03, 4.90500882e-07, 1.63500176e-10],
-    [0.00000000e+00, 1.00000000e+00, 9.81003529e-04, 4.90500882e-07],
-    [0.00000000e+00, 0.00000000e+00, 1.00001079e+00, 1.00000360e-03],
-    [0.00000000e+00, 0.00000000e+00, 2.15820776e-02, 1.00001079e+00]
-]
-B = [
-    [5.00000082e-07],
-    [1.00000033e-03],
-    [1.00000180e-06],
-    [2.00000719e-03]
-]
-L = [
-    [0.08431243, 0.02516222],
-    [0.65990819, 0.3453686 ],
-    [0.02525823, 0.07457999],
-    [0.34749348, 0.55260535]
-]
-
-[observer.initial_state]
-x = 0.5
-x_dot = -1.0
-theta = 0.1
-theta_dot = 2.0
-
 [ekf]
 dt = 0.001
 cart_mass = 1.2
@@ -210,10 +183,8 @@ TEST_CASE("configuration parser decodes a valid file", "[config]") {
     CHECK(result->ekf_initial_state.state.x_dot == Catch::Approx(-0.8));
     CHECK(result->ekf_initial_state.state.theta == Catch::Approx(3.1));
     CHECK(result->ekf_initial_state.state.theta_dot == Catch::Approx(0.2));
-    CHECK(result->ekf_initial_state.covariance(0, 0)
-          == Catch::Approx(1e-1));
-    CHECK(result->ekf_initial_state.covariance(3, 3)
-          == Catch::Approx(0.0));
+    CHECK(result->ekf_initial_state.covariance(0, 0) == Catch::Approx(1e-1));
+    CHECK(result->ekf_initial_state.covariance(3, 3) == Catch::Approx(0.0));
 }
 
 TEST_CASE("configuration parser reports syntax errors", "[config]") {
@@ -354,10 +325,11 @@ TEST_CASE("configuration validator rejects a non-positive force limit",
     CHECK(result.error().path == "actuator.force_limit");
 }
 
-TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") {
+TEST_CASE("configuration validator rejects invalid EKF parameters",
+          "[config]") {
     SECTION("EKF step is not positive") {
-        const auto contents = replace_once_after(
-            valid_config(), "[ekf]", "dt = 0.001", "dt = 0.0");
+        const auto contents = replace_once_after(valid_config(), "[ekf]",
+                                                 "dt = 0.001", "dt = 0.0");
 
         const auto result = parse(contents);
 
@@ -367,8 +339,8 @@ TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") 
     }
 
     SECTION("EKF step differs from simulation step") {
-        const auto contents = replace_once_after(
-            valid_config(), "[ekf]", "dt = 0.001", "dt = 0.002");
+        const auto contents = replace_once_after(valid_config(), "[ekf]",
+                                                 "dt = 0.001", "dt = 0.002");
 
         const auto result = parse(contents);
 
@@ -390,8 +362,7 @@ TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") 
 
     SECTION("process covariance is not positive semidefinite") {
         const auto contents = replace_once_after(
-            valid_config(), "[ekf]", "[1e-2, 0, 0, 0]",
-            "[-1e-2, 0, 0, 0]");
+            valid_config(), "[ekf]", "[1e-2, 0, 0, 0]", "[-1e-2, 0, 0, 0]");
 
         const auto result = parse(contents);
 
@@ -401,8 +372,8 @@ TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") 
     }
 
     SECTION("measurement covariance is not positive definite") {
-        const auto contents = replace_once_after(
-            valid_config(), "[ekf]", "[0, 4e-1]", "[0, 0]");
+        const auto contents = replace_once_after(valid_config(), "[ekf]",
+                                                 "[0, 4e-1]", "[0, 0]");
 
         const auto result = parse(contents);
 
@@ -412,9 +383,9 @@ TEST_CASE("configuration validator rejects invalid EKF parameters", "[config]") 
     }
 
     SECTION("initial covariance is not symmetric") {
-        const auto contents = replace_once_after(
-            valid_config(), "[ekf.initial_state]", "[0, 1e-1, 0, 0]",
-            "[1e-2, 1e-1, 0, 0]");
+        const auto contents
+            = replace_once_after(valid_config(), "[ekf.initial_state]",
+                                 "[0, 1e-1, 0, 0]", "[1e-2, 1e-1, 0, 0]");
 
         const auto result = parse(contents);
 
