@@ -97,8 +97,8 @@ R = [
 [ekf.initial_state]
 x = 0.5
 x_dot = -1.0
-theta = 0.1
-theta_dot = 2.0
+theta = 3.14
+theta_dot = 0.1
 P0 = [
     [1e-01, 0, 0, 0],
     [0, 1e-01, 0, 0],

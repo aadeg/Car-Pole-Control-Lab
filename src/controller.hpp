@@ -78,8 +78,7 @@ class CartPoleController {
    public:
     explicit CartPoleController(CartPoleControllerParams params);
 
-    [[nodiscard]] ControlResult compute(const CartPoleState& state,
-                                        const CartPoleState& est_state,
+    [[nodiscard]] ControlResult compute(const CartPoleState& est_state,
                                         double x_ref, double force_limit);
     void reset();
 
