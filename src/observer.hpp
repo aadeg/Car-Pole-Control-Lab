@@ -53,7 +53,7 @@ class CartPoleEKF {
     StateCovMatrix covariance_{};
     ObsvMatrix H_{};
 
-    void predict_update_state(double force);
-    void predict_update_covariance(double force);
+    [[nodiscard]] CartPoleState predict_update_state(double force) const;
+    [[nodiscard]] StateCovMatrix predict_update_covariance(double force) const;
     ObsvMatrix compute_osbv_matrix() const;
 };
