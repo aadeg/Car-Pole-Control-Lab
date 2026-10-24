@@ -12,12 +12,12 @@ estimation, and real-time visualisation in a deliberately small codebase.
 - Hysteresis-based switching between the two controllers
 - Force saturation with separate commanded and applied force
 - Noisy position and angle measurements with a reproducible random seed
-- Discrete linear observer for estimating cart and pole velocities
-- LQR feedback based on the estimated state
+- Extended Kalman filter based on the nonlinear cart-pole model
+- Swing-up, switching, and LQR feedback based only on the estimated state
 - ImPlot views for states, measurements, estimates, energy, and control effort
 - Online RMSE statistics for the state estimate
 - TOML configuration with parsing and validation
-- Catch2 tests for the model, controllers, sensor, observer, statistics, and
+- Catch2 tests for the model, controllers, sensor, EKF, statistics, and
   configuration
 
 ## Model conventions
@@ -36,15 +36,17 @@ and viscous cart damping.
 
 The runtime controller has two modes:
 
-- **SwingUp** uses the nonlinear simulated state and an energy-based control law.
-- **Stabilize** uses an LQR controller driven by the observer state estimate.
+- **SwingUp** uses an energy-based control law driven by the estimated state.
+- **Stabilize** uses an LQR controller driven by the estimated state.
 
 The hybrid controller enters `Stabilize` only when angle, angular velocity, and
 available actuator margin satisfy the capture conditions. Separate release
-thresholds provide hysteresis.
+thresholds provide hysteresis. Mode selection also uses the estimated state, so
+the controller has no access to the simulated ground truth.
 
-The sensor measures only cart position and pole angle. A discrete linear
-observer estimates the complete state near the upright equilibrium. The UI
+The sensor measures only cart position and pole angle. A discrete-time Extended
+Kalman Filter combines these measurements with the nonlinear cart-pole model to
+estimate position, angle, and both velocities throughout the motion. The UI
 shows real, measured, and estimated signals together with their RMSE.
 
 ## Configuration
@@ -56,15 +58,16 @@ Runtime settings are stored in [`config/default.toml`](config/default.toml):
 - sensor noise and random seed;
 - LQR, swing-up, and switching parameters;
 - actuator-force limit;
-- discrete observer matrices, sample time, and initial state.
+- EKF sample time and nominal model parameters;
+- process and measurement covariance matrices `Q` and `R`;
+- initial EKF state and covariance `P0`.
 
-Plant parameters and the nominal swing-up model are intentionally separate so
-that model mismatch can be tested. Keys ending in `_deg` are converted to
-radians; other physical quantities use SI units. The observer sample time must
-match the simulation step.
-
-The application validates the configuration before initialising the graphical
-interface and reports invalid or missing values on standard error.
+Plant, swing-up, and EKF model parameters are intentionally separate so that
+model mismatch can be tested. Keys ending in `_deg` are converted to radians;
+other physical quantities use SI units. The EKF sample time must match the
+simulation step. Physical parameters and covariance matrices are validated
+before the graphical interface is initialised; invalid or missing values are
+reported on standard error.
 
 ## Build and run
 
@@ -102,7 +105,8 @@ contains the mathematical workflow used by the C++ implementation:
 - pole-placement and LQR design;
 - actuator-saturation studies;
 - partial feedback linearisation and energy-based swing-up;
-- model discretisation and linear-observer design.
+- model discretisation and linear-observer design;
+- discrete-time EKF derivation, Jacobians, and covariance propagation.
 
 The Python environment is managed with `uv`:
 
@@ -120,7 +124,7 @@ notebooks/cart_pole_analysis.ipynb
 src/
   cart_pole.*                Plant and sensor models
   controller.*               Swing-up, LQR, and switching logic
-  observer.*                 Discrete linear state observer
+  observer.*                 State observers and runtime EKF
   config.*                   TOML parsing and validation
   signals_buffer.*           Telemetry ring buffer
   statistics.*               Online RMSE calculation
@@ -129,7 +133,7 @@ src/
 
 tests/
   basic_test.cpp             Model, controller, and statistics tests
-  observer_test.cpp          Sensor and observer tests
+  observer_test.cpp          Sensor and state-estimator tests
   config_test.cpp            Configuration tests
 ```
 
