@@ -310,25 +310,6 @@ ActuatorConfig reader_actuator_config(ConfigReader& reader) {
     return {.force_limit = reader.require<double>("actuator.force_limit")};
 }
 
-CartPoleObserverParams read_observer_config(ConfigReader& reader) {
-    Eigen::Matrix<double, 2, 4> C;
-    C << 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0;
-    return {.dt = reader.require<double>("observer.dt"),
-            .A = reader.require_matrix<double, 4, 4>("observer.A"),
-            .B = reader.require_matrix<double, 4, 1>("observer.B"),
-            .C = C,
-            .L = reader.require_matrix<double, 4, 2>("observer.L")};
-}
-
-CartPoleState read_obsv_initial_state_config(ConfigReader& reader) {
-    return {
-        .x = reader.require<double>("observer.initial_state.x"),
-        .x_dot = reader.require<double>("observer.initial_state.x_dot"),
-        .theta = reader.require<double>("observer.initial_state.theta"),
-        .theta_dot = reader.require<double>("observer.initial_state.theta_dot"),
-    };
-}
-
 CartPoleSensorParams read_sensor_config(ConfigReader& reader) {
     return {
         .random_seed = reader.require<unsigned>("sensor.random_seed"),
@@ -370,8 +351,6 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
         .plant_initial_state = read_plant_initial_state_config(reader),
         .controller = reader_controller_config(reader),
         .actuator = reader_actuator_config(reader),
-        .observer = read_observer_config(reader),
-        .observer_initial_state = read_obsv_initial_state_config(reader),
         .sensor = read_sensor_config(reader),
         .ekf = read_ekf_config(reader),
         .ekf_initial_state = read_ekf_initial_state_config(reader)};
@@ -524,11 +503,6 @@ tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     validator.ensure_positive(config.actuator.force_limit,
                               "actuator.force_limit",
                               "force limit must be positive");
-
-    // observer
-    validator.ensure_equal(
-        config.observer.dt, config.simulation.dt, "observer.dt",
-        "observer update step must be equal to the simulation step");
 
     // sensor
     validate_sensor_config(config, validator);

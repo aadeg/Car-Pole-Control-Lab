@@ -47,14 +47,12 @@ struct TelemetryState {
 
 struct ApplicationState {
     const CartPoleState cart_initial_state;
-    const CartPoleState obsv_initial_state;
     const CartPoleEKFInitialState ekf_initial_state;
     CartPole cart_pole;
     CartPoleSensor sensor;
     CartPoleMeasurement measurement;
     CartPoleController ctrl;
     ControlResult ctrl_result;
-    CartPoleObserver obsv;
     CartPoleEKF ekf;
     double force_command{0.0};
     double force_applied{0.0};
@@ -143,12 +141,10 @@ int main() {
     // Application stateß
     ApplicationState app{
         .cart_initial_state = config->plant_initial_state,
-        .obsv_initial_state = config->observer_initial_state,
         .ekf_initial_state = config->ekf_initial_state,
         .cart_pole = CartPole{config->plant_params},
         .sensor{config->sensor},
         .ctrl{config->controller},
-        .obsv{config->observer},
         .ekf{config->ekf},
         .force_limit = static_cast<float>(config->actuator.force_limit),
         .manual_force = 0.0,
@@ -301,11 +297,6 @@ bool sim_step(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
 
-            if (app.ctrl.get_mode() == ControllerMode::Stabilize) {
-                app.obsv.update(app.measurement, app.force_applied);
-            } else {
-                app.obsv.reset(app.cart_pole.state());
-            }
             app.ekf.predict(app.force_applied);
 
             app.cart_pole.step(app.force_applied, sim.sim_dt);
@@ -327,7 +318,6 @@ void reset_state(ApplicationState& app) {
     app.x_ref = 0.0;
     app.ctrl.reset();
     app.cart_pole.reset(app.cart_initial_state);
-    app.obsv.reset(app.obsv_initial_state);
     app.ekf.reset(app.ekf_initial_state);
 }
 

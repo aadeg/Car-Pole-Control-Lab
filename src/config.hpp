@@ -30,8 +30,6 @@ struct AppConfig {
     CartPoleState plant_initial_state;
     CartPoleControllerParams controller;
     ActuatorConfig actuator;
-    CartPoleObserverParams observer;
-    CartPoleState observer_initial_state;
     CartPoleSensorParams sensor;
     CartPoleEKFParams ekf;
     CartPoleEKFInitialState ekf_initial_state;
