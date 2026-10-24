@@ -331,7 +331,7 @@ void reset_state(ApplicationState& app) {
     app.ctrl.reset();
     app.cart_pole.reset(app.cart_initial_state);
     app.obsv.reset(app.obsv_initial_state);
-app.ekf.reset(app.obsv_initial_state,
+    app.ekf.reset(app.obsv_initial_state,
                   0.1 * CartPoleEKF::StateCovMatrix::Identity());
 }
 
@@ -701,10 +701,10 @@ void render_position_obs_plot(const SimState& sim,
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Cart Position")) {
-        ImPlot::SetupAxes(nullptr, "[m]");
+        ImPlot::SetupAxes(nullptr, "[m]", ImPlotAxisFlags_None,
+                          ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
@@ -724,7 +724,8 @@ void render_velocity_obs_plot(const SimState& sim,
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Cart Velocity")) {
-        ImPlot::SetupAxes(nullptr, "[m/s]");
+        ImPlot::SetupAxes(nullptr, "[m/s]", ImPlotAxisFlags_None,
+                          ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
@@ -745,7 +746,8 @@ void render_angle_obs_plot(const SimState& sim,
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Pole Angle")) {
-        ImPlot::SetupAxes(nullptr, "[rad]");
+        ImPlot::SetupAxes(nullptr, "[rad]", ImPlotAxisFlags_None,
+                          ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -3.2f, 3.2f);
@@ -769,7 +771,8 @@ void render_angular_velocity_obs_plot(const SimState& sim,
     const float history = static_cast<float>(telemetry.history);
     const auto& telemetry_data = telemetry.buffer.get_data_ref();
     if (ImPlot::BeginPlot("Pole Ang Vel")) {
-        ImPlot::SetupAxes(nullptr, "[rad/s]");
+        ImPlot::SetupAxes(nullptr, "[rad/s]", ImPlotAxisFlags_None,
+                          ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
