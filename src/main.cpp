@@ -279,8 +279,6 @@ bool sim_step(
     if (sim.is_running) {
         sim.accumulator += frame_time;
         while (sim.accumulator >= sim.sim_dt) {
-            sim.time += sim.sim_dt;
-
             app.measurement = app.sensor.measure(app.cart_pole.state());
             app.ekf.correct(app.measurement);
             app.ctrl_result
@@ -297,16 +295,17 @@ bool sim_step(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
 
-            app.ekf.predict(app.force_applied);
-
-            app.cart_pole.step(app.force_applied, sim.sim_dt);
-            sim.accumulator -= sim.sim_dt;
-
             if (callback.has_value()) {
                 callback.value()(app, sim, sim.sim_dt);
             }
 
             update_statistics(app, statistics);
+
+            app.cart_pole.step(app.force_applied, sim.sim_dt);
+            app.ekf.predict(app.force_applied);
+
+            sim.accumulator -= sim.sim_dt;
+            sim.time += sim.sim_dt;
         }
         return true;
     }
