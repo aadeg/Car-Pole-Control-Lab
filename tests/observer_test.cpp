@@ -2,10 +2,12 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <numbers>
 
 #include "cart_pole.hpp"
 #include "controller.hpp"
+#include "utils.hpp"
 
 namespace {
 
@@ -170,6 +172,63 @@ TEST_CASE("EKF correction uses the wrapped angle innovation", "[ekf]") {
           == Catch::Approx(3.0 + 0.5 * wrapped_angle_innovation));
     CHECK(ekf.state().theta_dot == Catch::Approx(-0.2));
     CHECK(ekf.covariance().isApprox(expected_covariance, 1e-12));
+}
+
+TEST_CASE("EKF converges along a noisy nonlinear trajectory", "[ekf]") {
+    CartPoleEKFParams ekf_params = make_ekf_params();
+    ekf_params.Q.diagonal() << 1e-7, 1e-9, 1e-7, 1e-9;
+    ekf_params.R = 4e-6 * Eigen::Matrix2d::Identity();
+
+    CartPole plant{ekf_params.cart_pole};
+    plant.reset({.x = 0.0, .x_dot = 0.0, .theta = 3.0, .theta_dot = 0.1});
+    CartPoleSensor sensor{{.position_noise_std = 2e-3,
+                           .angle_noise_std = 2e-3,
+                           .random_seed = 78}};
+    CartPoleEKF ekf{ekf_params};
+    CartPoleEKF::StateCovMatrix initial_covariance
+        = CartPoleEKF::StateCovMatrix::Zero();
+    initial_covariance.diagonal() << 1.0, 10.0, 1.0, 10.0;
+    ekf.reset({.state{.x = 0.5,
+                      .x_dot = -1.0,
+                      .theta = 2.5,
+                      .theta_dot = -0.5},
+               .covariance = initial_covariance});
+
+    constexpr int simulation_steps = 10'000;
+    constexpr int evaluation_steps = 2'000;
+    double squared_x_error{};
+    double squared_x_dot_error{};
+    double squared_theta_error{};
+    double squared_theta_dot_error{};
+
+    for (int step = 0; step < simulation_steps; ++step) {
+        const double time = step * ekf_params.dt;
+        const double force = 2.0 * std::sin(0.7 * time)
+                             + 0.5 * std::sin(2.3 * time);
+
+        ekf.correct(sensor.measure(plant.state()));
+        ekf.predict(force);
+        plant.step(force, ekf_params.dt);
+
+        if (step >= simulation_steps - evaluation_steps) {
+            const CartPoleState& actual = plant.state();
+            const CartPoleState& estimated = ekf.state();
+            squared_x_error += std::pow(actual.x - estimated.x, 2);
+            squared_x_dot_error += std::pow(actual.x_dot - estimated.x_dot, 2);
+            squared_theta_error
+                += std::pow(wrap_to_pi(actual.theta - estimated.theta), 2);
+            squared_theta_dot_error
+                += std::pow(actual.theta_dot - estimated.theta_dot, 2);
+        }
+    }
+
+    const auto rmse = [](double squared_error) {
+        return std::sqrt(squared_error / evaluation_steps);
+    };
+    CHECK(rmse(squared_x_error) < 2e-3);
+    CHECK(rmse(squared_x_dot_error) < 5e-3);
+    CHECK(rmse(squared_theta_error) < 2e-3);
+    CHECK(rmse(squared_theta_dot_error) < 5e-3);
 }
 
 TEST_CASE("stabilizer uses the estimated state", "[cart_pole_controller]") {
