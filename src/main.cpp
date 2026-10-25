@@ -691,9 +691,15 @@ void render_position_obs_plot(const SimState& sim,
                           ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
+
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
+        spec.FillAlpha = 0.30f;
+        ImPlot::PlotShaded(
+            "CI", &telemetry_data[0].t, &telemetry_data[0].x_obs_ci_lower,
+            &telemetry_data[0].x_obs_ci_upper, telemetry.buffer.size(), spec);
+
         ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].x,
                          telemetry.buffer.size(), spec);
         ImPlot::PlotLine("meas", &telemetry_data[0].t,
@@ -715,9 +721,16 @@ void render_velocity_obs_plot(const SimState& sim,
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
+        spec.FillAlpha = 0.30f;
+        ImPlot::PlotShaded("CI", &telemetry_data[0].t,
+                           &telemetry_data[0].x_dot_obs_ci_lower,
+                           &telemetry_data[0].x_dot_obs_ci_upper,
+                           telemetry.buffer.size(), spec);
+
         ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].x_dot,
                          telemetry.buffer.size(), spec);
         ImPlot::PlotLine("obsv", &telemetry_data[0].t,
@@ -737,9 +750,16 @@ void render_angle_obs_plot(const SimState& sim,
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -3.2f, 3.2f);
+
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
+        spec.FillAlpha = 0.30f;
+        ImPlot::PlotShaded("CI", &telemetry_data[0].t,
+                           &telemetry_data[0].theta_obs_ci_lower,
+                           &telemetry_data[0].theta_obs_ci_upper,
+                           telemetry.buffer.size(), spec);
+
         ImPlot::PlotLine("real", &telemetry_data[0].t, &telemetry_data[0].theta,
                          telemetry.buffer.size(), spec);
         ImPlot::PlotLine("meas", &telemetry_data[0].t,
@@ -762,9 +782,16 @@ void render_angular_velocity_obs_plot(const SimState& sim,
         ImPlot::SetupAxisLimits(ImAxis_X1, sim.time - history, sim.time,
                                 ImGuiCond_Always);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -0.8f, 0.8f);
+
         ImPlotSpec spec;
         spec.Offset = telemetry.buffer.get_offset();
         spec.Stride = sizeof(SignalsBuffer::Signals);
+        spec.FillAlpha = 0.30f;
+        ImPlot::PlotShaded("CI", &telemetry_data[0].t,
+                           &telemetry_data[0].theta_dot_obs_ci_lower,
+                           &telemetry_data[0].theta_dot_obs_ci_upper,
+                           telemetry.buffer.size(), spec);
+
         ImPlot::PlotLine("real", &telemetry_data[0].t,
                          &telemetry_data[0].theta_dot, telemetry.buffer.size(),
                          spec);
@@ -794,26 +821,50 @@ void render_observer_plots(const SimState& sim,
 
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim) {
-    telemetry_buffer.add_result(
-        {.t = static_cast<float>(sim.time),
-         .x = static_cast<float>(app.cart_pole.state().x),
-         .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
-         .theta = static_cast<float>(wrap_to_pi(app.cart_pole.state().theta)),
-         .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
-         .x_ref = static_cast<float>(app.x_ref),
-         .force_command = static_cast<float>(app.force_command),
-         .force_applied = static_cast<float>(app.force_applied),
-         .force_limit_min = static_cast<float>(-app.force_limit),
-         .force_limit_max = static_cast<float>(app.force_limit),
-         .energy = static_cast<float>(app.ctrl_result.energy),
-         .energy_target = static_cast<float>(app.ctrl_result.energy_target),
-         .cart_acc_target = static_cast<float>(app.ctrl_result.cart_acc_target),
-         .x_meas = static_cast<float>(app.measurement.x),
-         .theta_meas = static_cast<float>(wrap_to_pi(app.measurement.theta)),
-         .x_obs = static_cast<float>(app.ekf.state().x),
-         .x_dot_obs = static_cast<float>(app.ekf.state().x_dot),
-         .theta_obs = static_cast<float>(wrap_to_pi(app.ekf.state().theta)),
-         .theta_dot_obs = static_cast<float>(app.ekf.state().theta_dot)});
+    const double x_obs_var = std::max(0.0, app.ekf.covariance()(0, 0));
+    const double x_dot_obs_var = std::max(0.0, app.ekf.covariance()(1, 1));
+    const double theta_obs_var = std::max(0.0, app.ekf.covariance()(2, 2));
+    const double theta_dot_obs_var = std::max(0.0, app.ekf.covariance()(3, 3));
+    const double x_obs_std = std::sqrt(x_obs_var);
+    const double x_dot_obs_std = std::sqrt(x_dot_obs_var);
+    const double theta_obs_std = std::sqrt(theta_obs_var);
+    const double theta_dot_obs_std = std::sqrt(theta_dot_obs_var);
+
+    telemetry_buffer.add_result({
+        .t = static_cast<float>(sim.time),
+        .x = static_cast<float>(app.cart_pole.state().x),
+        .x_dot = static_cast<float>(app.cart_pole.state().x_dot),
+        .theta = static_cast<float>(wrap_to_pi(app.cart_pole.state().theta)),
+        .theta_dot = static_cast<float>(app.cart_pole.state().theta_dot),
+        .x_ref = static_cast<float>(app.x_ref),
+        .force_command = static_cast<float>(app.force_command),
+        .force_applied = static_cast<float>(app.force_applied),
+        .force_limit_min = static_cast<float>(-app.force_limit),
+        .force_limit_max = static_cast<float>(app.force_limit),
+        .energy = static_cast<float>(app.ctrl_result.energy),
+        .energy_target = static_cast<float>(app.ctrl_result.energy_target),
+        .cart_acc_target = static_cast<float>(app.ctrl_result.cart_acc_target),
+        .x_meas = static_cast<float>(app.measurement.x),
+        .theta_meas = static_cast<float>(wrap_to_pi(app.measurement.theta)),
+        .x_obs = static_cast<float>(app.ekf.state().x),
+        .x_dot_obs = static_cast<float>(app.ekf.state().x_dot),
+        .theta_obs = static_cast<float>(wrap_to_pi(app.ekf.state().theta)),
+        .theta_dot_obs = static_cast<float>(app.ekf.state().theta_dot),
+        .x_obs_ci_upper = static_cast<float>(app.ekf.state().x + 3 * x_obs_std),
+        .x_obs_ci_lower = static_cast<float>(app.ekf.state().x - 3 * x_obs_std),
+        .x_dot_obs_ci_upper
+        = static_cast<float>(app.ekf.state().x_dot + 3 * x_dot_obs_std),
+        .x_dot_obs_ci_lower
+        = static_cast<float>(app.ekf.state().x_dot - 3 * x_dot_obs_std),
+        .theta_obs_ci_upper
+        = static_cast<float>(app.ekf.state().theta + 3 * theta_obs_std),
+        .theta_obs_ci_lower
+        = static_cast<float>(app.ekf.state().theta - 3 * theta_obs_std),
+        .theta_dot_obs_ci_upper
+        = static_cast<float>(app.ekf.state().theta_dot + 3 * theta_dot_obs_std),
+        .theta_dot_obs_ci_lower
+        = static_cast<float>(app.ekf.state().theta_dot - 3 * theta_dot_obs_std),
+    });
 }
 
 int telemetry_buffer_size(const TelemetryConfig& config) {
