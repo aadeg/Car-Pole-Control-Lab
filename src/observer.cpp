@@ -67,16 +67,31 @@ void CartPoleEKF::correct(const CartPoleMeasurement& measurement) {
         = H_ * covariance_ * H_.transpose() + params_.R;
 
     // Kalman gain
-    const Eigen::Matrix<double, 4, 2> K
-        = covariance_ * H_.transpose() * S.inverse();
+    // To ensure numerical stability we use the LDL to compute the
+    // Kalman gain
+    //
+    // K = P * H^T * S^(-1)
+    // K S = P * H^T
+    // S^T K^T = (P * H^T)^T
+    // S K^T = (P * H^T)^T    [because S is symmetric]
+    //
+    // A x = B with A = S, x = K^T, b = (P * H^T)^T
+    const Eigen::Matrix<double, 2, 4> b
+        = (covariance_ * H_.transpose()).transpose();
+    const Eigen::Matrix<double, 4, 2> K = S.ldlt().solve(b).transpose();
 
     // Update state estimate
     const Eigen::Vector4d x = state_to_vec(state_) + K * y;
     state_ = vec_to_state(x);
 
-    // Update covariance estimate
-    covariance_
-        = (CartPoleEKF::StateTransMatrix::Identity() - K * H_) * covariance_;
+    // Update covariance estimate using the Joseph form
+    const Eigen::Matrix4d correction
+        = (CartPoleEKF::StateTransMatrix::Identity() - K * H_);
+    covariance_ = correction * covariance_ * correction.transpose()
+                  + K * params_.R * K.transpose();
+
+    // Forcing the covariance matrix to be symmetric
+    covariance_ = 0.5 * (covariance_ + covariance_.transpose()).eval();
 }
 
 const CartPoleState& CartPoleEKF::state() const { return state_; }
