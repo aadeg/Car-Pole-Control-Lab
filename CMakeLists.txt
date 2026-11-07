@@ -113,6 +113,7 @@ add_executable(pendulum_tests
     tests/basic_test.cpp
     tests/config_test.cpp
     tests/observer_test.cpp
+    tests/utils_test.cpp
     src/cart_pole.cpp
     src/config.cpp
     src/controller.cpp
@@ -126,6 +127,7 @@ target_include_directories(pendulum_tests PRIVATE
 )
 
 target_link_libraries(pendulum_tests PRIVATE
+    imgui_backend    
     Catch2::Catch2WithMain
     Eigen3::Eigen
     tomlplusplus::tomlplusplus
