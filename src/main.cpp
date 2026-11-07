@@ -72,6 +72,13 @@ struct Statistics {
     } ekf;
 };
 
+enum class AppErrorType { InitializationError };
+
+struct AppError {
+    AppErrorType category;
+    std::string reason;
+};
+
 GLFWwindow* setup_glfw();
 void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
@@ -120,7 +127,8 @@ void render_observer_plots(const SimState& sim,
 
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
-int telemetry_buffer_size(const TelemetryConfig& config);
+tl::expected<int, std::string> get_telemetry_buffer_size(
+    const TelemetryConfig& config);
 const char* controller_mode_to_str(ControllerMode mode);
 void update_statistics(const ApplicationState& app, Statistics& statistics);
 
@@ -130,6 +138,15 @@ int main() {
         = parse_config("config/default.toml");
     if (!config) {
         std::cerr << config.error() << '\n';
+        return -1;
+    }
+
+    // Telemetry buffer size
+    const tl::expected<int, std::string> telemetry_buffer_size
+        = get_telemetry_buffer_size(config->telemetry);
+    if (!telemetry_buffer_size) {
+        std::cerr << "invalid telemetry buffer size: "
+                  << telemetry_buffer_size.error() << '\n';
         return -1;
     }
 
@@ -161,7 +178,7 @@ int main() {
     TelemetryState telemetry{.dt = config->telemetry.dt,
                              .history = config->telemetry.history,
                              .accumulator = 0.0,
-                             .buffer{telemetry_buffer_size(config->telemetry)}};
+                             .buffer{*telemetry_buffer_size}};
     auto on_simulation_step = [&telemetry](const ApplicationState& app,
                                            const SimState& sim, double dt) {
         telemetry.accumulator += dt;
@@ -866,9 +883,20 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
     });
 }
 
-int telemetry_buffer_size(const TelemetryConfig& config) {
-    int buffer_size = static_cast<int>(std::ceil(config.history / config.dt));
-    return buffer_size;
+tl::expected<int, std::string> get_telemetry_buffer_size(
+    const TelemetryConfig& config) {
+    static constexpr std::size_t MAX_BUFFER_SIZE
+        = 8 * 1024 * 1024 / sizeof(SignalsBuffer::Signals);
+    double buffer_size = config.history / config.dt;
+    if (!std::isfinite(buffer_size)) {
+        return tl::unexpected("not finite buffer size");
+    } else if (!(buffer_size >= 1.0)) {
+        return tl::unexpected("buffer size too small");
+    } else if (!(buffer_size <= MAX_BUFFER_SIZE)) {
+        return tl::unexpected("buffer size exceeds the 8 MiB limit");
+    }
+
+    return static_cast<int>(std::ceil(buffer_size));
 }
 
 const char* controller_mode_to_str(ControllerMode mode) {
