@@ -238,6 +238,16 @@ TEST_CASE("configuration validator rejects invalid simulation and telemetry",
         CHECK(result.error().path == "simulation.dt");
     }
 
+    SECTION("simulation step is too small") {
+        const auto contents
+            = replace_once(valid_config(), "dt = 0.001", "dt = 9.99999e-4");
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "simulation.dt");
+    }
+
     SECTION("telemetry step is shorter than simulation step") {
         const auto contents
             = replace_once(valid_config(), "dt = 0.01", "dt = 0.0001");

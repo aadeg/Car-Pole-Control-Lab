@@ -501,6 +501,9 @@ tl::expected<void, ConfigError> validate_config(const AppConfig& config) {
     // simulation
     validator.ensure_positive(config.simulation.dt, "simulation.dt",
                               "simulation step must be positive");
+    validator.ensure_greater_equal(
+        config.simulation.dt, 0.001, "simulation.dt",
+        "simulation step must be greater or equal to 0.001 s");
 
     // telemetry
     validate_telemetry_config(config, validator);
