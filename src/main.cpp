@@ -127,8 +127,7 @@ void render_observer_plots(const SimState& sim,
 
 void capture_signals(SignalsBuffer& telemetry_buffer,
                      const ApplicationState& app, const SimState& sim);
-tl::expected<int, std::string> get_telemetry_buffer_size(
-    const TelemetryConfig& config);
+
 const char* controller_mode_to_str(ControllerMode mode);
 void update_statistics(const ApplicationState& app, Statistics& statistics);
 
@@ -881,22 +880,6 @@ void capture_signals(SignalsBuffer& telemetry_buffer,
         .theta_dot_obs_ci_lower
         = static_cast<float>(app.ekf.state().theta_dot - 3 * theta_dot_obs_std),
     });
-}
-
-tl::expected<int, std::string> get_telemetry_buffer_size(
-    const TelemetryConfig& config) {
-    static constexpr std::size_t MAX_BUFFER_SIZE
-        = 8 * 1024 * 1024 / sizeof(SignalsBuffer::Signals);
-    double buffer_size = config.history / config.dt;
-    if (!std::isfinite(buffer_size)) {
-        return tl::unexpected("not finite buffer size");
-    } else if (!(buffer_size >= 1.0)) {
-        return tl::unexpected("buffer size too small");
-    } else if (!(buffer_size <= MAX_BUFFER_SIZE)) {
-        return tl::unexpected("buffer size exceeds the 8 MiB limit");
-    }
-
-    return static_cast<int>(std::ceil(buffer_size));
 }
 
 const char* controller_mode_to_str(ControllerMode mode) {
