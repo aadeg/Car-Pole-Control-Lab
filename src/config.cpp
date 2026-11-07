@@ -2,6 +2,7 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
+#include <cmath>
 #include <iostream>
 #include <numbers>
 #include <sstream>
@@ -167,6 +168,12 @@ class ConfigValidator {
     void ensure_equal(T lhs, T rhs, std::string_view path,
                       std::string_view reason) {
         ensure([&lhs, &rhs]() { return lhs == rhs; }, path, reason);
+    }
+
+    template <class T>
+    void ensure_finite(T value, std::string_view path,
+                       std::string_view reason) {
+        ensure([&value]() { return std::isfinite(value); }, path, reason);
     }
 
     template <class T>
@@ -363,11 +370,16 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
 
 void validate_telemetry_config(const AppConfig& config,
                                ConfigValidator& validator) {
+    validator.ensure_finite(config.telemetry.dt, "telemetry.dt",
+                            "telemetry step must be finite");
     validator.ensure_positive(config.telemetry.dt, "telemetry.dt",
                               "telemetry step must be positive");
     validator.ensure_greater_equal(
         config.telemetry.dt, config.simulation.dt, "telemetry.dt",
         "telemetry step must be greater or equal to simulation step");
+
+    validator.ensure_finite(config.telemetry.history, "telemetry.history",
+                            "telemetry history must be finite");
     validator.ensure_positive(config.telemetry.history, "telemetry.history",
                               "telemetry history must be positive");
     validator.ensure_greater_equal(

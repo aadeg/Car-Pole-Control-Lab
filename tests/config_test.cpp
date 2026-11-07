@@ -257,6 +257,41 @@ TEST_CASE("configuration validator rejects invalid simulation and telemetry",
     }
 }
 
+TEST_CASE("configuration validator rejects non finite telemetry parameters") {
+    SECTION("telemetry step is infinite") {
+        const auto contents
+            = replace_once(valid_config(), "dt = 0.01", "dt = inf");
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().path == "telemetry.dt");
+    }
+    SECTION("telemetry step is nan") {
+        const auto contents
+            = replace_once(valid_config(), "dt = 0.01", "dt = nan");
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().path == "telemetry.dt");
+    }
+    SECTION("telemetry history is infinite") {
+        const auto contents
+            = replace_once(valid_config(), "history = 10.0", "history = inf");
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().path == "telemetry.history");
+    }
+    SECTION("telemetry history is nan") {
+        const auto contents
+            = replace_once(valid_config(), "history = 10.0", "history = nan");
+        const auto result = parse(contents);
+
+        REQUIRE_FALSE(result);
+        CHECK(result.error().path == "telemetry.history");
+    }
+}
+
 TEST_CASE("configuration validator rejects invalid physical parameters",
           "[config]") {
     SECTION("plant mass is not positive") {
