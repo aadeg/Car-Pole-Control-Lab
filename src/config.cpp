@@ -63,6 +63,10 @@ class ConfigReader {
 
     template <class Scalar, int Rows, int Cols>
     Eigen::Matrix<Scalar, Rows, Cols> require_matrix(std::string_view path) {
+        if (error_) {
+            return {};
+        }
+
         const auto node = table_.at_path(path);
         if (!node) {
             error_ = ConfigError{.category = ConfigErrorType::MissingValue,
