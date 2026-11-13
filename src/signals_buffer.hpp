@@ -2,6 +2,10 @@
 
 #include <imgui.h>
 
+#include "tl/expected.hpp"
+
+enum class SignalsBufferError { InvalidMaxSize };
+
 class SignalsBuffer {
    public:
     struct Signals {
@@ -45,16 +49,17 @@ class SignalsBuffer {
 
     ImVector<Signals> data;
 
-   public:
     explicit SignalsBuffer(int max_size = 200);
 
+   public:
+    static tl::expected<SignalsBuffer, SignalsBufferError> create(int max_size
+                                                                  = 200);
     SignalsBuffer(const SignalsBuffer &) = delete;
-    SignalsBuffer(SignalsBuffer &&) = default;
+    SignalsBuffer(SignalsBuffer &&);
     SignalsBuffer &operator=(const SignalsBuffer &) = delete;
-    SignalsBuffer &operator=(SignalsBuffer &&) = default;
+    SignalsBuffer &operator=(SignalsBuffer &&);
 
     void add_result(Signals result);
-
     void erase();
 
     int get_offset() const;
@@ -65,7 +70,7 @@ class SignalsBuffer {
 
     int size() const;
 
-    const Signals &front() const;
+    std::optional<const Signals *> front() const;
 
-    const Signals &last() const;
+    std::optional<const Signals *> last() const;
 };
