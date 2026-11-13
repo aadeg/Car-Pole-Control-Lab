@@ -121,7 +121,7 @@ CartPoleState CartPoleEKF::predict_update_state(double force) const {
     const double x_ddot
         = (m * g * cth * sth - m * l * sth * state_.theta_dot * state_.theta_dot
            + u)
-          / (M + m - m * cth * cth);
+          / (M + m * sth * sth);
     const double theta_ddot = (g * sth + x_ddot * cth) / l;
 
     CartPoleState new_state{state_};
