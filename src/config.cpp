@@ -389,18 +389,52 @@ void validate_telemetry_config(const AppConfig& config,
 
 void validate_plant_config(const AppConfig& config,
                            ConfigValidator& validator) {
+    // cart damping
+    validator.ensure_finite(config.plant_params.cart_damping,
+                            "plant.cart_damping",
+                            "cart damping must be a finite number");
     validator.ensure_non_negative(config.plant_params.cart_damping,
                                   "plant.cart_damping",
                                   "cart damping must be non negative");
+    // cart mass
+    validator.ensure_finite(config.plant_params.cart_mass, "plant.cart_mass",
+                            "cart mass must be a finite number");
     validator.ensure_positive(config.plant_params.cart_mass, "plant.cart_mass",
                               "cart mass must be positive");
+
+    // pole mass
+    validator.ensure_finite(config.plant_params.pole_mass, "plant.pole_mass",
+                            "pole mass must be a finite number");
     validator.ensure_positive(config.plant_params.pole_mass, "plant.pole_mass",
                               "pole mass must be positive");
+
+    // pole length
+    validator.ensure_finite(config.plant_params.pole_length,
+                            "plant.pole_length",
+                            "pole length must be a finite number");
     validator.ensure_positive(config.plant_params.pole_length,
                               "plant.pole_length",
                               "pole length must be positive");
+
+    // gravity
+    validator.ensure_finite(config.plant_params.gravity, "plant.gravity",
+                            "gravity must be a finite number");
     validator.ensure_positive(config.plant_params.gravity, "plant.gravity",
                               "gravity must be positive");
+
+    // initial_state
+    validator.ensure_finite(config.plant_initial_state.x,
+                            "plant.initial_state.x",
+                            "cart initial position must be a finite number");
+    validator.ensure_finite(config.plant_initial_state.x_dot,
+                            "plant.initial_state.x_dot",
+                            "cart initial velocity must be a finite number");
+    validator.ensure_finite(config.plant_initial_state.theta,
+                            "plant.initial_state.theta",
+                            "pole initial angle must be a finite number");
+    validator.ensure_finite(config.plant_initial_state.theta_dot,
+                            "plant.initial_state.theta_dot",
+                            "pole initial velocity must be a finite number");
 }
 
 void validate_controller_config(const AppConfig& config,
