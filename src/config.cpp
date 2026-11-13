@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <toml++/toml.hpp>
+#include <type_traits>
 
 #include "cart_pole.hpp"
 #include "controller.hpp"
@@ -16,6 +17,12 @@
 #include "tl/expected.hpp"
 
 namespace {
+
+std::string matrix_index_to_str(std::size_t rowIdx, std::size_t colIdx) {
+    std::string str
+        = "(" + std::to_string(rowIdx) + "," + std::to_string(colIdx) + ")";
+    return str;
+}
 
 class ConfigReader {
    public:
@@ -41,6 +48,14 @@ class ConfigReader {
                                  .path = std::string{path},
                                  .reason = "value has an invalid type"};
             return T{};
+        }
+        if constexpr (std::is_floating_point_v<T>) {
+            if (!std::isfinite(*value)) {
+                error_ = ConfigError{.category = ConfigErrorType::InvalidValue,
+                                     .path = std::string{path},
+                                     .reason = "value is not finite"};
+                return T{};
+            }
         }
 
         return *value;
@@ -94,8 +109,20 @@ class ConfigReader {
                     error_ = ConfigError{
                         .category = ConfigErrorType::InvalidType,
                         .path = std::string{path},
-                        .reason = "matrix element has an invalid type"};
+                        .reason = "matrix element " + matrix_index_to_str(i, j)
+                                  + " has an invalid type"};
                     return {};
+                }
+                if constexpr (std::is_floating_point_v<Scalar>) {
+                    if (!std::isfinite(*value)) {
+                        error_ = ConfigError{
+                            .category = ConfigErrorType::InvalidValue,
+                            .path = std::string{path},
+                            .reason = "matrix element "
+                                      + matrix_index_to_str(i, j)
+                                      + " must be finite"};
+                        return {};
+                    }
                 }
                 rv(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j))
                     = *value;
@@ -168,12 +195,6 @@ class ConfigValidator {
     void ensure_equal(T lhs, T rhs, std::string_view path,
                       std::string_view reason) {
         ensure([&lhs, &rhs]() { return lhs == rhs; }, path, reason);
-    }
-
-    template <class T>
-    void ensure_finite(T value, std::string_view path,
-                       std::string_view reason) {
-        ensure([&value]() { return std::isfinite(value); }, path, reason);
     }
 
     template <class T>
@@ -370,16 +391,12 @@ tl::expected<AppConfig, ConfigError> decode_config(const toml::table& tbl) {
 
 void validate_telemetry_config(const AppConfig& config,
                                ConfigValidator& validator) {
-    validator.ensure_finite(config.telemetry.dt, "telemetry.dt",
-                            "telemetry step must be finite");
     validator.ensure_positive(config.telemetry.dt, "telemetry.dt",
                               "telemetry step must be positive");
     validator.ensure_greater_equal(
         config.telemetry.dt, config.simulation.dt, "telemetry.dt",
         "telemetry step must be greater or equal to simulation step");
 
-    validator.ensure_finite(config.telemetry.history, "telemetry.history",
-                            "telemetry history must be finite");
     validator.ensure_positive(config.telemetry.history, "telemetry.history",
                               "telemetry history must be positive");
     validator.ensure_greater_equal(
@@ -389,52 +406,18 @@ void validate_telemetry_config(const AppConfig& config,
 
 void validate_plant_config(const AppConfig& config,
                            ConfigValidator& validator) {
-    // cart damping
-    validator.ensure_finite(config.plant_params.cart_damping,
-                            "plant.cart_damping",
-                            "cart damping must be a finite number");
     validator.ensure_non_negative(config.plant_params.cart_damping,
                                   "plant.cart_damping",
                                   "cart damping must be non negative");
-    // cart mass
-    validator.ensure_finite(config.plant_params.cart_mass, "plant.cart_mass",
-                            "cart mass must be a finite number");
     validator.ensure_positive(config.plant_params.cart_mass, "plant.cart_mass",
                               "cart mass must be positive");
-
-    // pole mass
-    validator.ensure_finite(config.plant_params.pole_mass, "plant.pole_mass",
-                            "pole mass must be a finite number");
     validator.ensure_positive(config.plant_params.pole_mass, "plant.pole_mass",
                               "pole mass must be positive");
-
-    // pole length
-    validator.ensure_finite(config.plant_params.pole_length,
-                            "plant.pole_length",
-                            "pole length must be a finite number");
     validator.ensure_positive(config.plant_params.pole_length,
                               "plant.pole_length",
                               "pole length must be positive");
-
-    // gravity
-    validator.ensure_finite(config.plant_params.gravity, "plant.gravity",
-                            "gravity must be a finite number");
     validator.ensure_positive(config.plant_params.gravity, "plant.gravity",
                               "gravity must be positive");
-
-    // initial_state
-    validator.ensure_finite(config.plant_initial_state.x,
-                            "plant.initial_state.x",
-                            "cart initial position must be a finite number");
-    validator.ensure_finite(config.plant_initial_state.x_dot,
-                            "plant.initial_state.x_dot",
-                            "cart initial velocity must be a finite number");
-    validator.ensure_finite(config.plant_initial_state.theta,
-                            "plant.initial_state.theta",
-                            "pole initial angle must be a finite number");
-    validator.ensure_finite(config.plant_initial_state.theta_dot,
-                            "plant.initial_state.theta_dot",
-                            "pole initial velocity must be a finite number");
 }
 
 void validate_controller_config(const AppConfig& config,
