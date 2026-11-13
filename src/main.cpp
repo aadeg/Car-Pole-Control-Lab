@@ -72,7 +72,7 @@ struct Statistics {
     } ekf;
 };
 
-enum class AppErrorType { InitializationError };
+enum class AppErrorType { SimulationError };
 
 struct AppError {
     AppErrorType category;
@@ -84,7 +84,7 @@ void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
 
-bool sim_step(
+[[nodiscard]] tl::expected<bool, AppError> sim_step(
     SimState& sim, ApplicationState& app, Statistics& statistics,
     std::optional<
         std::function<void(const ApplicationState&, const SimState&, double)>>
@@ -201,7 +201,13 @@ int main() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        sim_step(sim, app, statistics, on_simulation_step);
+        const tl::expected<bool, AppError> sim_res
+            = sim_step(sim, app, statistics, on_simulation_step);
+        if (!sim_res) {
+            std::cerr << "Unexpected simulation error: "
+                      << sim_res.error().reason << '\n';
+            return -1;
+        }
 
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -286,7 +292,7 @@ void cleanup_imgui() {
     ImGui::DestroyContext();
 }
 
-bool sim_step(
+tl::expected<bool, AppError> sim_step(
     SimState& sim, ApplicationState& app, Statistics& statistics,
     std::optional<
         std::function<void(const ApplicationState&, const SimState&, double)>>
@@ -319,6 +325,13 @@ bool sim_step(
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
+
+            if (!std::isfinite(app.force_applied)) {
+                return tl::unexpected{AppError{
+                    .category = AppErrorType::SimulationError,
+                    .reason = "not finite force at simulation time t = "
+                              + std::to_string(sim.time)}};
+            }
 
             if (callback.has_value()) {
                 callback.value()(app, sim, sim.sim_dt);
