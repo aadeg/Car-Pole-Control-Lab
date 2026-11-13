@@ -21,7 +21,7 @@ void CartPole::step(double force, double dt) {
     const double x_ddot
         = (m * g * cth * sth - m * l * sth * state_.theta_dot * state_.theta_dot
            + u)
-          / (M + m - m * cth * cth);
+          / (M + m * sth * sth);
     const double theta_ddot = (g * sth + x_ddot * cth) / l;
 
     state_.x_dot += x_ddot * dt;
