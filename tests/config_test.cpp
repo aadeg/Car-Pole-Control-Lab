@@ -302,6 +302,44 @@ TEST_CASE("configuration validator rejects non finite telemetry parameters") {
     }
 }
 
+TEST_CASE("configuration reader rejects non-finite numeric values", "[config]") {
+    SECTION("NaN stabilizer gain") {
+        const auto result = parse(replace_once_after(
+            valid_config(), "[controller.stabilizer]", "x = -3.1", "x = nan"));
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "controller.stabilizer.x");
+    }
+
+    SECTION("infinite EKF initial position") {
+        const auto result = parse(replace_once_after(
+            valid_config(), "[ekf.initial_state]", "x = 0.4", "x = inf"));
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.initial_state.x");
+    }
+
+    SECTION("infinite covariance coefficient") {
+        const auto result = parse(replace_once_after(
+            valid_config(), "R = [", "[0, 4e-1]", "[0, inf]"));
+        REQUIRE_FALSE(result);
+        CHECK(result.error().category == ConfigErrorType::InvalidValue);
+        CHECK(result.error().path == "ekf.R");
+        CHECK(result.error().reason.find("(1,1)") != std::string::npos);
+    }
+}
+
+TEST_CASE("configuration reader preserves the first error", "[config]") {
+    auto contents = replace_once_after(
+        valid_config(), "[controller.stabilizer]", "x = -3.1", "x = nan");
+    contents = replace_once(contents, "Q = [", "unused_Q = [");
+    const auto result = parse(contents);
+
+    REQUIRE_FALSE(result);
+    CHECK(result.error().category == ConfigErrorType::InvalidValue);
+    CHECK(result.error().path == "controller.stabilizer.x");
+}
+
 TEST_CASE("configuration validator rejects invalid physical parameters",
           "[config]") {
     SECTION("plant mass is not positive") {
