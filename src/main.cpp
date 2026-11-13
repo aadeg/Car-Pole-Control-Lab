@@ -140,12 +140,18 @@ int main() {
         return -1;
     }
 
-    // Telemetry buffer size
+    // Telemetry buffer
     const tl::expected<int, std::string> telemetry_buffer_size
         = get_telemetry_buffer_size(config->telemetry);
     if (!telemetry_buffer_size) {
         std::cerr << "invalid telemetry buffer size: "
                   << telemetry_buffer_size.error() << '\n';
+        return -1;
+    }
+    tl::expected<SignalsBuffer, SignalsBufferError> telemetry_buffer
+        = SignalsBuffer::create(*telemetry_buffer_size);
+    if (!telemetry_buffer) {
+        std::cerr << "error while creating telemetry buffer\n";
         return -1;
     }
 
@@ -177,7 +183,7 @@ int main() {
     TelemetryState telemetry{.dt = config->telemetry.dt,
                              .history = config->telemetry.history,
                              .accumulator = 0.0,
-                             .buffer{*telemetry_buffer_size}};
+                             .buffer = std::move(*telemetry_buffer)};
     auto on_simulation_step = [&telemetry](const ApplicationState& app,
                                            const SimState& sim, double dt) {
         telemetry.accumulator += dt;

@@ -1,5 +1,13 @@
 #include "signals_buffer.hpp"
 
+#include <optional>
+
+SignalsBuffer::SignalsBuffer(SignalsBuffer &&other)
+    : max_size_(other.max_size_), offset_(other.offset_) {
+    data.swap(other.data);
+    other.offset_ = 0;
+}
+
 const ImVector<SignalsBuffer::Signals> &SignalsBuffer::get_data_ref() const {
     return data;
 }
@@ -29,11 +37,39 @@ int SignalsBuffer::size() const { return data.size(); }
 SignalsBuffer::SignalsBuffer(int max_size) : max_size_(max_size), offset_(0) {
     data.reserve(max_size);
 }
-const SignalsBuffer::Signals &SignalsBuffer::front() const {
-    return data[offset_];
+std::optional<const SignalsBuffer::Signals *> SignalsBuffer::front() const {
+    if (offset_ < 0 || offset_ >= data.size()) {
+        return std::nullopt;
+    }
+    return &data[offset_];
 }
 
-const SignalsBuffer::Signals &SignalsBuffer::last() const {
+std::optional<const SignalsBuffer::Signals *> SignalsBuffer::last() const {
     int idx = (offset_ + data.size() - 1) % max_size_;
-    return data[idx];
+    if (idx < 0 || idx >= data.size()) {
+        return std::nullopt;
+    }
+    return &data[idx];
+}
+
+tl::expected<SignalsBuffer, SignalsBufferError> SignalsBuffer::create(
+    int max_size) {
+    if (max_size <= 0) {
+        return tl::unexpected(SignalsBufferError::InvalidMaxSize);
+    }
+
+    return SignalsBuffer{max_size};
+}
+
+SignalsBuffer &SignalsBuffer::operator=(SignalsBuffer &&other) {
+    if (this == &other) {
+        return *this;
+    }
+
+    data.swap(other.data);
+    max_size_ = other.max_size_;
+    offset_ = other.offset_;
+
+    other.erase();
+    return *this;
 }
