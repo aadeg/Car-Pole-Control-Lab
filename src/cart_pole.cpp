@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <memory>
+#include <optional>
+#include <random>
 
 CartPole::CartPole(CartPoleParams params) : params_{params} {}
 
@@ -41,11 +43,22 @@ void CartPole::step(double force, double dt) {
 CartPoleSensor::CartPoleSensor(CartPoleSensorParams params)
     : params_{params},
       rand_gen_{params.random_seed},
-      position_noise_dist_(0.0, params.position_noise_std),
-      angle_noise_dist_(0.0, params.angle_noise_std){};
+      position_noise_dist_{std::nullopt},
+      angle_noise_dist_{std::nullopt} {
+    if (params.position_noise_std > 0.0) {
+        position_noise_dist_
+            = std::normal_distribution<>(0.0, params.position_noise_std);
+    }
+    if (params.angle_noise_std > 0.0) {
+        angle_noise_dist_
+            = std::normal_distribution<>(0.0, params.angle_noise_std);
+    }
+}
 
 CartPoleMeasurement CartPoleSensor::measure(const CartPoleState& state) {
-    const double x_noise = position_noise_dist_(rand_gen_);
-    const double theta_noise = angle_noise_dist_(rand_gen_);
+    const double x_noise
+        = position_noise_dist_ ? (*position_noise_dist_)(rand_gen_) : 0.0;
+    const double theta_noise
+        = angle_noise_dist_ ? (*angle_noise_dist_)(rand_gen_) : 0.0;
     return {.x = state.x + x_noise, .theta = state.theta + theta_noise};
 };

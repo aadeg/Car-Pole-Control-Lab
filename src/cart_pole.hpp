@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <random>
 
 struct CartPoleState {
@@ -52,6 +53,6 @@ class CartPoleSensor {
    private:
     CartPoleSensorParams params_;
     std::mt19937 rand_gen_;
-    std::normal_distribution<> position_noise_dist_;
-    std::normal_distribution<> angle_noise_dist_;
+    std::optional<std::normal_distribution<>> position_noise_dist_;
+    std::optional<std::normal_distribution<>> angle_noise_dist_;
 };
