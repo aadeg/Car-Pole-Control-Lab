@@ -313,6 +313,9 @@ bool sim_step(
                 // signals displayed in the telemetry are updated
                 app.force_command = app.manual_force;
             }
+            app.force_limit = std::abs(
+                app.force_limit);  // ensuring that force_limit is positive
+                                   // before calling std::clamp
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
@@ -352,13 +355,15 @@ void reset_statistics(Statistics& statistics) {
 void render_controls(ApplicationState& app, SimState& sim,
                      Statistics& statistics) {
     if (ImGui::Begin("Simulation")) {
-        ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m");
+        ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m",
+                           ImGuiSliderFlags_AlwaysClamp);
 
         ImGui::SliderFloat("Force Limit", &app.force_limit, 0.0f, 20.0f,
-                           "%.0f N");
+                           "%.0f N", ImGuiSliderFlags_AlwaysClamp);
 
         ImGui::BeginDisabled(app.enable_ctrl);
-        ImGui::SliderFloat("Force", &app.manual_force, -1.0f, 1.0f, "%.1f N");
+        ImGui::SliderFloat("Force", &app.manual_force, -1.0f, 1.0f, "%.1f N",
+                           ImGuiSliderFlags_AlwaysClamp);
         ImGui::EndDisabled();
 
         if (ImGui::Button(sim.is_running ? "Pause###PlayPauseBtn"
