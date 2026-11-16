@@ -72,14 +72,14 @@ struct Statistics {
     } ekf;
 };
 
-enum class AppErrorType { SimulationError };
+enum class AppErrorType { SimulationError, GLFWError };
 
 struct AppError {
     AppErrorType category;
     std::string reason;
 };
 
-GLFWwindow* setup_glfw();
+tl::expected<GLFWwindow*, AppError> setup_glfw();
 void cleanup_glfw(GLFWwindow* window);
 void setup_imgui(GLFWwindow* window);
 void cleanup_imgui();
@@ -155,10 +155,14 @@ int main() {
         return -1;
     }
 
-    GLFWwindow* window = setup_glfw();
+    tl::expected<GLFWwindow*, AppError> window = setup_glfw();
+    if (!window) {
+        std::cerr << "GLFW Error: " << window.error().reason << '\n';
+        return -1;
+    }
 
     // Setup Dear ImGui context
-    setup_imgui(window);
+    setup_imgui(*window);
 
     // Application stateß
     ApplicationState app{
@@ -198,7 +202,7 @@ int main() {
     // Statistics
     Statistics statistics;
 
-    while (!glfwWindowShouldClose(window)) {
+    while (!glfwWindowShouldClose(*window)) {
         glfwPollEvents();
 
         const tl::expected<bool, AppError> sim_res
@@ -222,44 +226,54 @@ int main() {
 
         int display_w = 0;
         int display_h = 0;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
+        glfwGetFramebufferSize(*window, &display_w, &display_h);
 
         glViewport(0, 0, display_w, display_h);
         glClear(GL_COLOR_BUFFER_BIT);
 
         ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
 
-        glfwMakeContextCurrent(window);
-        glfwSwapBuffers(window);
+        glfwMakeContextCurrent(*window);
+        glfwSwapBuffers(*window);
     }
 
     // Cleanup
     cleanup_imgui();
-    cleanup_glfw(window);
+    cleanup_glfw(*window);
 
     return 0;
 }
 
-GLFWwindow* setup_glfw() {
+tl::expected<GLFWwindow*, AppError> setup_glfw() {
+    if (!glfwInit()) {
+        return tl::unexpected(AppError{.category = AppErrorType::GLFWError,
+                                       .reason = "failed to initialize GLFW"});
+    }
+
     glfwSetErrorCallback([](int error, const char* description) {
         std::cerr << "GLFW error " << error << ": " << description << '\n';
     });
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
-    if (!glfwInit()) {
-        throw std::runtime_error("Failed to initialize GLFW");
+
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    if (monitor == nullptr) {
+        glfwTerminate();
+        return tl::unexpected(AppError{.category = AppErrorType::GLFWError,
+                                       .reason = "no monitor found"});
     }
 
-    float main_scale
-        = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
+    float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(monitor);
     GLFWwindow* window = glfwCreateWindow(
         static_cast<int>(1280 * main_scale), static_cast<int>(720 * main_scale),
         "Inverted Pendulum Lab", nullptr, nullptr);
 
     if (window == nullptr) {
         glfwTerminate();
-        throw std::runtime_error("Failed to create GLFW window");
+        return tl::unexpected(
+            AppError{.category = AppErrorType::GLFWError,
+                     .reason = "failed to create GLFW window"});
     }
 
     glfwMakeContextCurrent(window);
