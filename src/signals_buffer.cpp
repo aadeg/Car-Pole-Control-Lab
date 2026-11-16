@@ -37,18 +37,22 @@ int SignalsBuffer::size() const { return data.size(); }
 SignalsBuffer::SignalsBuffer(int max_size) : max_size_(max_size), offset_(0) {
     data.reserve(max_size);
 }
-std::optional<const SignalsBuffer::Signals *> SignalsBuffer::front() const {
-    if (offset_ < 0 || offset_ >= data.size()) {
+
+[[nodiscard]] std::optional<const SignalsBuffer::Signals *>
+SignalsBuffer::front() const {
+    if (data.size() == 0) {
         return std::nullopt;
     }
     return &data[offset_];
 }
 
-std::optional<const SignalsBuffer::Signals *> SignalsBuffer::last() const {
-    int idx = (offset_ + data.size() - 1) % max_size_;
-    if (idx < 0 || idx >= data.size()) {
+[[nodiscard]] std::optional<const SignalsBuffer::Signals *>
+SignalsBuffer::last() const {
+    const int size = data.size();
+    if (size == 0) {
         return std::nullopt;
     }
+    const int idx = offset_ == 0 ? size - 1 : offset_ - 1;
     return &data[idx];
 }
 

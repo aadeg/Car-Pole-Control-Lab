@@ -70,7 +70,7 @@ class SignalsBuffer {
 
     int size() const;
 
-    std::optional<const Signals *> front() const;
+    [[nodiscard]] std::optional<const Signals *> front() const;
 
-    std::optional<const Signals *> last() const;
+    [[nodiscard]] std::optional<const Signals *> last() const;
 };
