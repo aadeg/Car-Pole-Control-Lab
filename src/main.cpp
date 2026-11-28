@@ -201,6 +201,7 @@ int main() {
     // Statistics
     Statistics statistics;
 
+    bool hasError = false;
     while (!glfwWindowShouldClose(*window)) {
         glfwPollEvents();
 
@@ -209,7 +210,8 @@ int main() {
         if (!sim_res) {
             std::cerr << "Unexpected simulation error: "
                       << sim_res.error().reason << '\n';
-            return -1;
+            hasError = true;
+            break;
         }
 
         ImGui_ImplOpenGL2_NewFrame();
@@ -240,7 +242,7 @@ int main() {
     cleanup_imgui();
     cleanup_glfw(*window);
 
-    return 0;
+    return hasError;
 }
 
 tl::expected<GLFWwindow*, AppError> setup_glfw() {
