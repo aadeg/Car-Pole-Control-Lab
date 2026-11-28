@@ -1,6 +1,6 @@
 #pragma once
 
-#include <imgui.h>
+#include <vector>
 
 #include "tl/expected.hpp"
 
@@ -44,10 +44,10 @@ class SignalsBuffer {
     };
 
    private:
-    int max_size_;
-    int offset_;
+    std::size_t max_size_;
+    std::size_t offset_;
 
-    ImVector<Signals> data;
+    std::vector<Signals> data;
 
     explicit SignalsBuffer(int max_size = 200);
 
@@ -66,7 +66,7 @@ class SignalsBuffer {
 
     int get_max_size() const;
 
-    const ImVector<Signals> &get_data_ref() const;
+    const std::vector<Signals> &get_data_ref() const;
 
     int size() const;
 
