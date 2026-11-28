@@ -1,5 +1,6 @@
 #include "signals_buffer.hpp"
 
+#include <limits>
 #include <optional>
 
 SignalsBuffer::SignalsBuffer(SignalsBuffer &&other)
@@ -8,7 +9,7 @@ SignalsBuffer::SignalsBuffer(SignalsBuffer &&other)
     other.offset_ = 0;
 }
 
-const ImVector<SignalsBuffer::Signals> &SignalsBuffer::get_data_ref() const {
+const std::vector<SignalsBuffer::Signals> &SignalsBuffer::get_data_ref() const {
     return data;
 }
 
@@ -23,19 +24,20 @@ void SignalsBuffer::add_result(Signals result) {
 
 void SignalsBuffer::erase() {
     if (data.size() > 0) {
-        data.shrink(0);
+        data.clear();
         offset_ = 0;
     }
 }
 
-int SignalsBuffer::get_offset() const { return offset_; }
+int SignalsBuffer::get_offset() const { return static_cast<int>(offset_); }
 
-int SignalsBuffer::get_max_size() const { return max_size_; }
+int SignalsBuffer::get_max_size() const { return static_cast<int>(max_size_); }
 
-int SignalsBuffer::size() const { return data.size(); }
+int SignalsBuffer::size() const { return static_cast<int>(data.size()); }
 
-SignalsBuffer::SignalsBuffer(int max_size) : max_size_(max_size), offset_(0) {
-    data.reserve(max_size);
+SignalsBuffer::SignalsBuffer(int max_size)
+    : max_size_(static_cast<std::size_t>(max_size)), offset_(0) {
+    data.reserve(static_cast<std::size_t>(max_size));
 }
 
 [[nodiscard]] std::optional<const SignalsBuffer::Signals *>
@@ -48,17 +50,21 @@ SignalsBuffer::front() const {
 
 [[nodiscard]] std::optional<const SignalsBuffer::Signals *>
 SignalsBuffer::last() const {
-    const int size = data.size();
+    const std::size_t size = data.size();
     if (size == 0) {
         return std::nullopt;
     }
-    const int idx = offset_ == 0 ? size - 1 : offset_ - 1;
+    const std::size_t idx = offset_ == 0 ? size - 1 : offset_ - 1;
     return &data[idx];
 }
 
 tl::expected<SignalsBuffer, SignalsBufferError> SignalsBuffer::create(
     int max_size) {
     if (max_size <= 0) {
+        return tl::unexpected(SignalsBufferError::InvalidMaxSize);
+    }
+
+    if (max_size > std::numeric_limits<int>::max()) {
         return tl::unexpected(SignalsBufferError::InvalidMaxSize);
     }
 
