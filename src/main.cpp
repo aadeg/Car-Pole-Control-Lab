@@ -60,7 +60,7 @@ struct ApplicationState {
     bool enable_ctrl{true};
     float x_ref{0.0};
     float manual_force{0.0};
-    float force_limit{5.0};
+    double force_limit{5.0};
 };
 
 struct Statistics {
@@ -165,16 +165,15 @@ int main() {
     setup_imgui(*window);
 
     // Application stateß
-    ApplicationState app{
-        .cart_initial_state = config->plant_initial_state,
-        .ekf_initial_state = config->ekf_initial_state,
-        .cart_pole = CartPole{config->plant_params},
-        .sensor{config->sensor},
-        .ctrl{config->controller},
-        .ekf{config->ekf},
-        .force_limit = static_cast<float>(config->actuator.force_limit),
-        .manual_force = 0.0,
-        .enable_ctrl = true};
+    ApplicationState app{.cart_initial_state = config->plant_initial_state,
+                         .ekf_initial_state = config->ekf_initial_state,
+                         .cart_pole = CartPole{config->plant_params},
+                         .sensor{config->sensor},
+                         .ctrl{config->controller},
+                         .ekf{config->ekf},
+                         .force_limit = config->actuator.force_limit,
+                         .manual_force = 0.0,
+                         .enable_ctrl = true};
     reset_state(app);
 
     // Simulation
@@ -385,8 +384,12 @@ void render_controls(ApplicationState& app, SimState& sim,
         ImGui::SliderFloat("Cart Pos Ref", &app.x_ref, -5.0f, 5.0f, "%.1f m",
                            ImGuiSliderFlags_AlwaysClamp);
 
-        ImGui::SliderFloat("Force Limit", &app.force_limit, 0.0f, 20.0f,
-                           "%.0f N", ImGuiSliderFlags_AlwaysClamp);
+        static const double force_limit_min = 0.0;
+        static const double force_limit_max = 20.0;
+        ImGui::SliderScalar("Force Limit", ImGuiDataType_Double,
+                            &app.force_limit, &force_limit_min,
+                            &force_limit_max, "%.0f N",
+                            ImGuiSliderFlags_AlwaysClamp);
 
         ImGui::BeginDisabled(app.enable_ctrl);
         ImGui::SliderFloat("Force", &app.manual_force, -1.0f, 1.0f, "%.1f N",
