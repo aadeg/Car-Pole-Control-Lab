@@ -334,19 +334,20 @@ tl::expected<bool, AppError> sim_step(
                 // signals displayed in the telemetry are updated
                 app.force_command = app.manual_force;
             }
+
+            if (!std::isfinite(app.force_command)) {
+                return tl::unexpected{AppError{
+                    .category = AppErrorType::SimulationError,
+                    .reason = "not finite force at simulation time t = "
+                              + std::to_string(sim.time)}};
+            }
+
             app.force_limit = std::abs(
                 app.force_limit);  // ensuring that force_limit is positive
                                    // before calling std::clamp
             app.force_applied = std::clamp(
                 app.force_command, -static_cast<double>(app.force_limit),
                 static_cast<double>(app.force_limit));
-
-            if (!std::isfinite(app.force_applied)) {
-                return tl::unexpected{AppError{
-                    .category = AppErrorType::SimulationError,
-                    .reason = "not finite force at simulation time t = "
-                              + std::to_string(sim.time)}};
-            }
 
             if (callback.has_value()) {
                 callback.value()(app, sim, sim.sim_dt);
