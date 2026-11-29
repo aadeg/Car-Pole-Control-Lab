@@ -17,8 +17,8 @@ estimation, and real-time visualisation in a deliberately small codebase.
 - ImPlot views for states, measurements, estimates, energy, and control effort
 - Online RMSE statistics for the state estimate
 - TOML configuration with parsing and validation
-- Catch2 tests for the model, controllers, sensor, EKF, statistics, and
-  configuration
+- Catch2 tests for the model, controllers, sensor, EKF, statistics,
+  configuration, and telemetry buffer sizing
 
 ## Model conventions
 
@@ -65,9 +65,9 @@ Runtime settings are stored in [`config/default.toml`](config/default.toml):
 Plant, swing-up, and EKF model parameters are intentionally separate so that
 model mismatch can be tested. Keys ending in `_deg` are converted to radians;
 other physical quantities use SI units. The EKF sample time must match the
-simulation step. Physical parameters and covariance matrices are validated
-before the graphical interface is initialised; invalid or missing values are
-reported on standard error.
+simulation step. Numeric values, physical parameters, covariance matrices,
+timing, and telemetry buffer size are validated before the graphical interface
+is initialised; invalid or missing values are reported on standard error.
 
 ## Build and run
 
@@ -128,13 +128,14 @@ src/
   config.*                   TOML parsing and validation
   signals_buffer.*           Telemetry ring buffer
   statistics.*               Online RMSE calculation
-  utils.*                    Numerical utilities
+  utils.*                    Numerical utilities and telemetry buffer sizing
   main.cpp                   Simulation loop and UI
 
 tests/
   basic_test.cpp             Model, controller, and statistics tests
   observer_test.cpp          Sensor and state-estimator tests
   config_test.cpp            Configuration tests
+  utils_test.cpp             Telemetry buffer sizing tests
 ```
 
 The architecture intentionally remains specific to the cart-pole. New
