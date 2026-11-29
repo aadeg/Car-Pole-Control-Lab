@@ -4,6 +4,8 @@ An interactive cart-pole simulation and control laboratory written in Modern
 C++. The project combines nonlinear simulation, control-system design, state
 estimation, and real-time visualisation in a deliberately small codebase.
 
+![Cart-pole simulation in action with live position, angle, and force plots](docs/cart-pole-demo.gif)
+
 ## Features
 
 - Nonlinear point-mass cart-pole model with configurable fixed-step simulation
