@@ -20,7 +20,7 @@ FetchContent_Declare(
 FetchContent_Declare(
     implot
     GIT_REPOSITORY https://github.com/epezent/implot.git
-    GIT_TAG v1.0
+    GIT_TAG v1.1
 )
 
 FetchContent_Declare(
