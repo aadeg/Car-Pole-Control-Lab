@@ -4,7 +4,7 @@
 
 #include "tl/expected.hpp"
 
-enum class SignalsBufferError { InvalidMaxSize };
+enum class SignalsBufferError { InvalidMaxSize, AllocationError };
 
 class SignalsBuffer {
    public:
@@ -49,7 +49,7 @@ class SignalsBuffer {
 
     std::vector<Signals> data;
 
-    explicit SignalsBuffer(int max_size = 200);
+    SignalsBuffer(std::vector<Signals> &&in_data, std::size_t max_size);
 
    public:
     static tl::expected<SignalsBuffer, SignalsBufferError> create(int max_size

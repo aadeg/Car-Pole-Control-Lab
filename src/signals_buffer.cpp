@@ -3,6 +3,10 @@
 #include <limits>
 #include <optional>
 
+SignalsBuffer::SignalsBuffer(std::vector<Signals> &&in_data,
+                             std::size_t max_size)
+    : max_size_(max_size), offset_(0), data{std::move(in_data)} {}
+
 SignalsBuffer::SignalsBuffer(SignalsBuffer &&other)
     : max_size_(other.max_size_), offset_(other.offset_) {
     data.swap(other.data);
@@ -23,10 +27,8 @@ void SignalsBuffer::add_result(Signals result) {
 }
 
 void SignalsBuffer::erase() {
-    if (data.size() > 0) {
-        data.clear();
-        offset_ = 0;
-    }
+    data.clear();
+    offset_ = 0;
 }
 
 int SignalsBuffer::get_offset() const { return static_cast<int>(offset_); }
@@ -34,11 +36,6 @@ int SignalsBuffer::get_offset() const { return static_cast<int>(offset_); }
 int SignalsBuffer::get_max_size() const { return static_cast<int>(max_size_); }
 
 int SignalsBuffer::size() const { return static_cast<int>(data.size()); }
-
-SignalsBuffer::SignalsBuffer(int max_size)
-    : max_size_(static_cast<std::size_t>(max_size)), offset_(0) {
-    data.reserve(static_cast<std::size_t>(max_size));
-}
 
 [[nodiscard]] std::optional<const SignalsBuffer::Signals *>
 SignalsBuffer::front() const {
@@ -64,11 +61,14 @@ tl::expected<SignalsBuffer, SignalsBufferError> SignalsBuffer::create(
         return tl::unexpected(SignalsBufferError::InvalidMaxSize);
     }
 
-    if (max_size > std::numeric_limits<int>::max()) {
-        return tl::unexpected(SignalsBufferError::InvalidMaxSize);
+    std::vector<Signals> data;
+    try {
+        data.reserve(static_cast<std::size_t>(max_size));
+    } catch (...) {
+        return tl::unexpected(SignalsBufferError::AllocationError);
     }
 
-    return SignalsBuffer{max_size};
+    return SignalsBuffer{std::move(data), static_cast<std::size_t>(max_size)};
 }
 
 SignalsBuffer &SignalsBuffer::operator=(SignalsBuffer &&other) {
